@@ -1,0 +1,22 @@
+# Dependencias y compilaciones
+node_modules/
+app/node_modules/
+app/dist/
+dist/
+
+# Variables de entorno locales y secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Cachés, logs y temporales
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vite/
+app/.vite/
+coverage/
+app/coverage/
