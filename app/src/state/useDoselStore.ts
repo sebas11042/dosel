@@ -6,7 +6,8 @@ import {
   evaluateSelection,
   swapOptions
 } from "../domain/connectivity";
-import { BRIDGE_IDS, BRIDGE_MAP, createPristineStatuses, PROFILES, SCENARIO, SITE_STATE_SHORT } from "../domain/scenario";
+import { BRIDGE_IDS, BRIDGE_LABELS, BRIDGE_MAP, createPristineStatuses, PROFILES, SCENARIO, SITE_STATE_SHORT } from "../domain/scenario";
+import type { BasemapMode } from "../domain/mapSources";
 import type {
   ActivityEvent,
   BridgeId,
@@ -24,6 +25,7 @@ import type { ProjectRepository } from "../services/repository";
 
 export type BasemapStatus = "loading" | "ready" | "error";
 export type MapDisplayMode = "map" | "network";
+export type PanelViewMode = "plan" | "compare";
 
 export interface PreviewInfo {
   readonly ha: number;
@@ -64,6 +66,13 @@ export function signedDelta(n: number): string {
 
 export function pairLabel(sites: readonly BridgeId[]): string {
   return [...sites].sort().join(" + ");
+}
+
+export function pairHumanLabel(sites: readonly BridgeId[]): string {
+  return [...sites]
+    .sort()
+    .map((id) => BRIDGE_LABELS[id].name)
+    .join(" + ");
 }
 
 export function sameSiteSet(a: readonly BridgeId[], b: readonly BridgeId[]): boolean {
@@ -121,6 +130,12 @@ export function useDoselStore(customRepo?: ProjectRepository) {
     initialBasemapFailFlag() ? "Fallo del mapa base simulado por parámetro de prueba." : null
   );
   const [mapDisplayMode, setMapDisplayMode] = useState<MapDisplayMode>(() => (initialBasemapFailFlag() ? "network" : "map"));
+  const [basemapMode, setBasemapMode] = useState<BasemapMode>("map");
+  const [panelMode, setPanelMode] = useState<PanelViewMode>("plan");
+  const [previewSites, setPreviewSites] = useState<readonly BridgeId[] | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [methodologyOpen, setMethodologyOpen] = useState(false);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
   const [basemapAttempt, setBasemapAttempt] = useState(0);
   const [simulateBasemapFailure, setSimulateBasemapFailure] = useState<boolean>(() => initialBasemapFailFlag());
   const [pulseToken, setPulseToken] = useState(0);
@@ -257,6 +272,9 @@ export function useDoselStore(customRepo?: ProjectRepository) {
             .filter((ev): ev is Extract<ActivityEvent, { type: "inspection" | "undo" }> => ev.actor !== "ana" && ev.actor !== "system" && (ev.type === "inspection" || ev.type === "undo"))
         : [];
 
+    const latestPlannerSaved = snapshot.saved.filter((s) => s.author === "ana").slice(-1)[0] ?? null;
+    const flaggedSaved = snapshot.saved.find((s) => reviewBySavedId[s.id]?.requiresReview) ?? null;
+
     return {
       user,
       role,
@@ -268,6 +286,8 @@ export function useDoselStore(customRepo?: ProjectRepository) {
       availableCount,
       draft,
       viewingSaved,
+      latestPlannerSaved,
+      flaggedSaved,
       selection,
       evaluation,
       initialEvaluation,
@@ -324,8 +344,10 @@ export function useDoselStore(customRepo?: ProjectRepository) {
       setLastSavedId(null);
       setMenuOpen(false);
       setConfirmOpen(false);
+      setPreviewSites(null);
+      setPanelMode("plan");
       if (profileId !== "ana") setHypoOpen(false);
-      showToast(`Sesión simulada: ${PROFILES[profileId].name} · ${PROFILES[profileId].roleLabel}`);
+      showToast(`Sesión activa: ${PROFILES[profileId].name} (${PROFILES[profileId].roleLabel})`);
     },
     [repo, snapshot.seen.ana, showToast]
   );
@@ -474,8 +496,11 @@ export function useDoselStore(customRepo?: ProjectRepository) {
     setMenuOpen(false);
     setNoticeFrom(null);
     setConfirmOpen(false);
+    setPanelMode("plan");
+    setPreviewSites(null);
+    setHistoryOpen(false);
     setFieldForm({ site: SCENARIO.incident.site, state: null, reason: null, detail: "", date: todayISO(), error: null });
-    showToast("Demostración reiniciada al escenario inicial v1.");
+    showToast("Escenario reiniciado al plan inicial de 59 ha.");
   }, [repo, snapshot.activeUser, showToast]);
 
   // Acciones de campo (Joel)
@@ -605,6 +630,17 @@ export function useDoselStore(customRepo?: ProjectRepository) {
     });
   }, []);
 
+  const selectBasemapMode = useCallback((mode: BasemapMode) => {
+    setBasemapMode(mode);
+    setMapDisplayMode("map");
+    if (basemapStatus === "error") {
+      setSimulateBasemapFailure(false);
+      setBasemapStatus("loading");
+      setBasemapErrorReason(null);
+      setBasemapAttempt((n) => n + 1);
+    }
+  }, [basemapStatus]);
+
   return {
     snapshot,
     derived,
@@ -623,6 +659,12 @@ export function useDoselStore(customRepo?: ProjectRepository) {
       basemapStatus,
       basemapErrorReason,
       mapDisplayMode,
+      basemapMode,
+      panelMode,
+      previewSites,
+      historyOpen,
+      methodologyOpen,
+      sheetExpanded,
       basemapAttempt,
       simulateBasemapFailure,
       pulseToken,
@@ -658,6 +700,12 @@ export function useDoselStore(customRepo?: ProjectRepository) {
       confirmFieldInspection,
       undoInspection,
       setMapDisplayMode,
+      selectBasemapMode,
+      setPanelMode,
+      setPreviewSites,
+      setHistoryOpen,
+      setMethodologyOpen,
+      setSheetExpanded,
       reportBasemapReady,
       reportBasemapError,
       retryBasemap,
