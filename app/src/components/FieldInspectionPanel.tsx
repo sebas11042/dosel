@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Clock, RotateCcw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, RotateCcw } from "lucide-react";
 import { motion } from "motion/react";
 import { useRef } from "react";
 import {
@@ -7,9 +7,9 @@ import {
   BRIDGE_MAP,
   FRAGMENT_LABELS,
   INSPECTION_REASONS,
+  ORG_META,
   SCENARIO,
-  SITE_STATE_LONG,
-  SITE_STATE_SHORT
+  SITE_STATE_LONG
 } from "../domain/scenario";
 import type { SiteInspectionState } from "../domain/types";
 import { actorDisplayName, formatDateISO, formatTime, type DoselStore } from "../state/useDoselStore";
@@ -68,37 +68,8 @@ export function FieldInspectionPanel({ store }: FieldInspectionPanelProps) {
   };
 
   return (
-    <aside
-      className={`panel field-panel${ui.sheetExpanded ? " is-expanded" : ""}`}
-      id="panel"
-      aria-label="Ficha de revisión en campo"
-    >
-      {/* Tirador móvil que permite ver e interactuar con el mapa arriba */}
-      <button
-        type="button"
-        className="sheet-handle"
-        aria-expanded={ui.sheetExpanded}
-        onClick={() => actions.setSheetExpanded(!ui.sheetExpanded)}
-      >
-        <span className="sheet-grip" aria-hidden="true" />
-        <span className="sheet-summary">
-          <b>{place.name}</b> ({id}) · {SITE_STATE_SHORT[st.state]}
-        </span>
-        {ui.sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
-      </button>
-
+    <aside className="panel field-panel" id="panel" aria-label="Ficha de revisión en campo">
       <div className="panel-inner">
-        <header className="field-head">
-          <div>
-            <p className="eyebrow">Revisión en campo · {derived.user?.name}</p>
-            <h1>{place.name}</h1>
-            <p className="field-sub">
-              Une {FRAGMENT_LABELS[bridge.nodes[0]].name} ({ha[bridge.nodes[0]]} ha) y{" "}
-              {FRAGMENT_LABELS[bridge.nodes[1]].name} ({ha[bridge.nodes[1]]} ha) · <span className="code">{id}</span>
-            </p>
-          </div>
-        </header>
-
         {/* Selector rápido de sitios sincronizado con el mapa */}
         <div className="tabs" role="tablist" aria-label="Lugares para revisar en campo" ref={tabsRef}>
           {BRIDGE_IDS.map((siteId, idx) => {
@@ -123,7 +94,20 @@ export function FieldInspectionPanel({ store }: FieldInspectionPanelProps) {
           })}
         </div>
 
-        {/* Estado actual del lugar */}
+        {/* Encabezado limpio sin textos repetidos */}
+        <header className="field-head">
+          <div className="field-head-top">
+            <p className="eyebrow">Hallazgo de campo</p>
+            <span className="mobile-demo-pill">{ORG_META.projectTag}</span>
+          </div>
+          <h1>{place.name}</h1>
+          <p className="field-sub">
+            Une {FRAGMENT_LABELS[bridge.nodes[0]].name} ({ha[bridge.nodes[0]]} ha) y{" "}
+            {FRAGMENT_LABELS[bridge.nodes[1]].name} ({ha[bridge.nodes[1]]} ha)
+          </p>
+        </header>
+
+        {/* Estado actual */}
         <motion.section
           key={`${id}-${st.state}`}
           className={`status-now st-${st.state}`}
@@ -147,22 +131,20 @@ export function FieldInspectionPanel({ store }: FieldInspectionPanelProps) {
               <p className="sn-reason">Motivo: «{st.reason}»</p>
               <p className="sn-meta">
                 {actorDisplayName(st.by ?? "joel")}
-                {st.date ? ` · visita ${formatDateISO(st.date)}` : ""}
+                {st.date ? ` · ${formatDateISO(st.date)}` : ""}
                 {st.at ? ` · ${formatTime(st.at)}` : ""}
               </p>
             </>
           )}
           {usedBy.length > 0 && (
-            <p className="sn-used">
-              Incluido en: {usedBy.map((r) => `${r.id} (${r.ha} ha)`).join(", ")}
-            </p>
+            <p className="sn-used">Incluido en plan guardado: {usedBy.map((r) => `${r.id} (${r.ha} ha)`).join(", ")}</p>
           )}
         </motion.section>
 
         {canUndo && last && last.type === "inspection" && (
           <div className="undo-box" role="status">
             <p>
-              Reportaste <b>{place.short}</b> ({formatTime(last.at)})
+              Reportado ({formatTime(last.at)})
             </p>
             <button type="button" className="btn sm" onClick={() => actions.undoInspection(last.id)}>
               <RotateCcw size={13} aria-hidden="true" />
@@ -171,7 +153,7 @@ export function FieldInspectionPanel({ store }: FieldInspectionPanelProps) {
           </div>
         )}
 
-        {/* Formulario de revisión o reapertura */}
+        {/* Formulario de estado, motivo y confirmación */}
         <form
           className="inspect-form"
           noValidate
@@ -181,13 +163,13 @@ export function FieldInspectionPanel({ store }: FieldInspectionPanelProps) {
             actions.reviewFieldInspection();
           }}
         >
-          <h2 id="hForm">{reopening ? "Volver a habilitar o actualizar sitio" : "Registrar estado en campo"}</h2>
+          <h2 id="hForm">{reopening ? "Reabrir o actualizar este lugar" : "Registrar hallazgo"}</h2>
 
           <fieldset className="opts">
-            <legend>¿Se puede instalar un puente aquí?</legend>
-            {renderStateOption("excluded", "No se puede usar por ahora", "Se excluye de las opciones")}
-            {renderStateOption("viable", "Sí, disponible", "Se puede usar en el plan")}
-            {renderStateOption("inconclusive", "Falta por confirmar", "Sigue disponible con aviso")}
+            <legend>¿Se puede usar este lugar?</legend>
+            {renderStateOption("excluded", "No se puede usar por ahora", "Se descarta de las opciones")}
+            {renderStateOption("viable", "Sí, está disponible", "Se puede usar en el plan")}
+            {renderStateOption("inconclusive", "Falta por confirmar", "Queda disponible con aviso")}
           </fieldset>
 
           <fieldset className={`reasons${needReason ? " is-required" : ""}`}>
@@ -208,11 +190,11 @@ export function FieldInspectionPanel({ store }: FieldInspectionPanelProps) {
               ))}
             </div>
             <label className="detail">
-              <span>Nota de campo</span>
+              <span>Detalle breve</span>
               <textarea
                 rows={2}
                 value={f.detail}
-                placeholder="Describe brevemente lo encontrado en el sitio"
+                placeholder="Qué observaste en el sitio"
                 onChange={(e) => actions.setFieldDetail(e.target.value)}
               />
             </label>
@@ -231,7 +213,7 @@ export function FieldInspectionPanel({ store }: FieldInspectionPanelProps) {
 
           <div className="inspect-submit-bar">
             <button type="submit" className="btn primary wide">
-              {reopening ? "Revisar y reabrir sitio" : "Revisar y confirmar"}
+              {reopening ? "Revisar y reabrir lugar" : "Confirmar hallazgo"}
             </button>
           </div>
         </form>
