@@ -2,42 +2,39 @@
   <img src="assets/dosel-logo.svg" alt="DOSEL — Planificación de conectividad arbórea" height="48" />
 </p>
 
-# DOSEL · ¿Dónde pondrías dos puentes?
+# DOSEL · Tienes presupuesto para dos puentes. ¿Dónde los pondrías?
 
-Herramienta cartográfica para equipos de conservación que deben decidir dónde invertir un presupuesto limitado en **puentes arbóreos** (cruces aéreos entre copas de árboles) para reconectar la mayor superficie continua de bosque, contrastar alternativas antes de salir al terreno y registrar cambios de campo sin perder el historial.
+Herramienta cartográfica para equipos de conservación que deben decidir dónde invertir un presupuesto limitado en **puentes arbóreos** —cruces aéreos que ayudan a los animales a cruzar entre árboles separados por carreteras— para reconectar la mayor superficie continua de bosque, contrastar alternativas antes de salir al terreno y registrar hallazgos de campo sin perder el historial.
 
-> **Estado actual:** aplicación web funcional en **entorno local** (`app/`) con perfiles ficticios y persistencia en el navegador (`localStorage`). La integración con AWS, el despliegue web y el video quedan para la siguiente fase.
+> **Estado actual:** aplicación web funcional en **entorno local** (`app/`) con perfiles ficticios y persistencia en el navegador (`localStorage`). La integración con AWS, la IA real, el despliegue web y el video quedan para la siguiente fase.
 >
 > - **Demo web en línea:** *pendiente de despliegue*
 > - **Video de presentación (≤ 5 min):** *pendiente de grabación*
 
-![DOSEL en vista Terreno 3D sobre la Península de Osa (1440×900): pregunta inicial, 84 ha de bosque conectado y selección de dos puentes](assets/dosel-terreno.png)
+![DOSEL en vista Terreno 3D sobre la Península de Osa (1440×900): pregunta inicial, miniatura «Ver un cruce real», 84 ha conectadas y selección de dos puentes](assets/dosel-terreno.png)
 
 ---
 
 ## El problema en 10 segundos
 
-Cuando caminos y claros fragmentan un bosque, colocar puentes donde cada cruce parece mayor por separado casi nunca produce la mayor superficie continua. DOSEL reduce la interfaz a lo esencial para decidir:
+Cuando carreteras y claros dividen un bosque, los animales que viven en las copas quedan aislados. Colocar dos puentes donde cada cruce parece mayor por separado casi nunca logra la mayor superficie continua. DOSEL resuelve la decisión en tres momentos claros:
 
-1. **Mapa protagonista de la Península de Osa (Costa Rica)** con tres vistas reales (**Mapa**, **Terreno 3D** con elevación real y **Satélite**), más un **Esquema** interactivo de respaldo si falla la conexión.
-2. **Lenguaje cotidiano en el panel principal** (*zonas de bosque*, *lugares para un puente*, *bosque conectado*) mientras los códigos `P01`–`P05`, las 10 combinaciones y la metodología quedan accesibles en vistas secundarias (**Comparar opciones**, **Historial** y **Cómo se calcula**).
-3. **Trabajo coordinado entre planificación y campo:** Ana Vargas compara y guarda planes; Joel Solís registra desde móvil si un lugar no se puede usar por ahora y el motivo; al volver a planificación, el plan guardado se conserva marcado para revisión junto a la nueva mejor opción y el registro de cambios.
+1. **Entender el propósito de un vistazo:** el mapa de la Península de Osa (Costa Rica) domina la pantalla con la pregunta *«Tienes presupuesto para dos puentes. ¿Dónde los pondrías?»*, una explicación de una línea y una miniatura discreta (**Ver un cruce real**) que enlaza sin reproducción automática al video oficial de [Conservación Osa](https://www.youtube.com/watch?v=DkmIH5n22WM). Incluye **Mapa**, **Terreno 3D**, **Satélite** y un **Esquema** de respaldo sin red.
+2. **Ver por qué cambia la decisión:** el comparador enfrenta **Tu plan · 59 ha** contra **Mejor opción · 84 ha** y, al pulsar **Ver el cambio en el mapa**, mantiene fijo el encuadre mientras marca el puente sustituido, el puente nuevo y el bosque que se incorpora, explicando por qué el bosque pequeño (6 ha) une los dos grandes. Los códigos `P01`–`P05`, las 10 combinaciones y la metodología quedan en segundo nivel.
+3. **Registrar hallazgos desde el teléfono sin perder decisiones:** Joel Solís abre el lugar en móvil, marca que no se puede usar por ahora con el motivo y confirma. Al volver como Ana Vargas, el plan guardado de **84 ha** se conserva marcado para revisión junto a la observación de Joel y la nueva mejor opción de **59 ha**; reabrir el lugar devuelve la opción de **84 ha**.
 
-![Comparador Tu plan vs. Mejor opción disponible (1440×900): paso de 59 a 84 hectáreas al unir los dos bosques grandes mediante el bosque pequeño](assets/dosel-escritorio.png)
+![Comparador Tu plan · 59 ha vs. Mejor opción · 84 ha con «Ver el cambio en el mapa» activo (1440×900): se resalta el puente sustituido, el nuevo puente y el bosque incorporado](assets/dosel-escritorio.png)
 
 ---
 
-## Guion de demo para video (75 segundos)
+## Guion breve para la demo (60 – 75 segundos)
 
-Recorrido reproducible con el escenario de demostración incluido (`100 ha` repartidas en cinco zonas de bosque y presupuesto para dos puentes):
+Recorrido narrativo desde el problema real hasta la decisión de Ana en el escenario de demostración (`100 ha` repartidas en cinco zonas de bosque y presupuesto para dos puentes):
 
-| Tiempo | Paso en pantalla | Qué mostrar y explicar |
-|---|---|---|
-| **0:00 – 0:15** | Inicio (`Mapa` / `Terreno`) | Mostrar la pregunta *«¿Dónde pondrías dos puentes?»* en la Península de Osa. Con los dos puentes iniciales (`Cruce Oeste – Centro` y `Cruce Oeste – Sur`) quedan conectadas **59 hectáreas**. Cambiar brevemente a **Terreno** y **Satélite** para mostrar el relieve real de Osa. |
-| **0:15 – 0:30** | **Comparar opciones** (`59 → 84 ha`) | Abrir **Comparar opciones**: enfrentar **Tu plan (59 ha)** contra **Mejor opción disponible (84 ha, +25 ha)**. Pulsar **Ver cambio en el mapa** y explicar en una frase que el **bosque pequeño (6 ha)** permite unir los dos bosques grandes (`42 ha` y `36 ha`). Aplicar el plan de **84 ha** y pulsar **Guardar plan** (`S-02`). |
-| **0:30 – 0:50** | Perfil de campo (`Joel Solís`, `390 px`) | Cambiar a **Joel Solís (Campo)** en vista móvil. Con el mapa centrado en `Cruce Centro – Este (P02)`, marcar **No se puede usar por ahora**, elegir el motivo *«Sin punto de apoyo confirmado»* y confirmar en el diálogo que anticipa el impacto (`10 → 6` opciones, `84 → 59 ha`). |
-| **0:50 – 1:05** | Regreso a planificación (`Ana Vargas`) | Volver a **Ana Vargas**: el aviso indica que el plan guardado de **84 ha** requiere revisión con el motivo de Joel y que la mejor opción disponible ahora es **59 ha**. Abrir **Historial** para mostrar `S-02` conservado y el registro de cambios atribuido. |
-| **1:05 – 1:15** | Reapertura (`59 → 84 ha`) y cierre | Volver como **Joel**, reabrir `P02` como **Sí, disponible** y regresar como **Ana** para ver que vuelve el plan de **84 ha** conservando ambos eventos en el historial. Mencionar que los datos del ejercicio son ficticios y la integración en AWS será el siguiente paso. |
+1. **El problema (0:00 – 0:15):** mostrar la vista inicial sobre la Península de Osa y señalar la miniatura **Ver un cruce real** para explicar en diez segundos por qué un puente arbóreo permite a perezosos y monos cruzar carreteras sin bajar al suelo. Con el plan inicial quedan conectadas **59 hectáreas**.
+2. **Por qué cambia la decisión (0:15 – 0:35):** abrir **Comparar opciones** (**Tu plan · 59 ha** vs. **Mejor opción · 84 ha**) y pulsar **Ver el cambio en el mapa**. Sin mover el encuadre, señalar el puente sustituido, el nuevo cruce y cómo el **bosque pequeño (6 ha)** une `Bosque Oeste (42 ha)` y `Bosque Este (36 ha)`. Aplicar **Usar plan de 84 ha**, mostrar brevemente **Terreno 3D** o **Satélite** y pulsar **Guardar plan** (`S-02`).
+3. **Hallazgo desde el teléfono (0:35 – 0:50):** cambiar al perfil de **Joel Solís (Campo)** en vista móvil (`390 px`), marcar `Cruce Centro – Este (P02)` como **No se puede usar por ahora** con el motivo *«Sin punto de apoyo confirmado»* y confirmar viendo el impacto (`10 → 6` opciones, `84 → 59 ha`).
+4. **La decisión de Ana (0:50 – 1:10):** regresar como **Ana Vargas**: el plan guardado de **84 ha** sigue intacto en el historial marcado para revisión con la nota de Joel, y Ana adopta la mejor opción disponible (**59 ha**). Si Joel reabre el sitio después, **84 ha** vuelve a quedar disponible y todo el ciclo **59 → 84 → 59 → 84** permanece trazable.
 
 <p align="center">
   <img src="assets/dosel-movil.png" alt="Ficha móvil de campo de Joel Solís a 390×844 con el mapa de Osa visible arriba y el reporte de P02 abajo" width="320" />
@@ -126,7 +123,8 @@ Todas las capas cartográficas utilizan proveedores públicos verificados sobre 
 
 - **Motor cartográfico:** [MapLibre GL JS](https://maplibre.org/) (BSD-3-Clause).
 - **Conexión y respaldo:** las vistas **Mapa**, **Terreno** y **Satélite** requieren conexión a internet. Si la red o el servidor fallan (o se prueba con *Simular fallo de carga del mapa* en el menú de perfil o `?basemap=fail`), DOSEL cambia automáticamente al **Esquema** interactivo para completar todo el recorrido y ofrece un botón para reintentar el mapa.
-- **Contexto de referencia:** la problemática toma inspiración pública del monitoreo de puentes arbóreos en la Península de Osa ([Conservación Osa](https://osaconservation.org/es/database/)). DOSEL **no representa** a esa entidad ni usa datos privados, ubicaciones de fauna ni fotografías ajenas.
+- **Video de referencia («Ver un cruce real»):** enlace externo sin reproducción automática a [*Wildlife Bridges Connect the Rainforest Canopy*](https://www.youtube.com/watch?v=DkmIH5n22WM), publicado oficialmente por [Conservación Osa](https://osaconservation.org/es/database/). DOSEL **no representa** a esa organización ni usa datos privados.
+- **Miniatura de cruce real (`app/public/cruce-real-perezoso.jpg`):** versión redimensionada en JPEG de [*File:Sloth crossing wildlife bridge.png*](https://commons.wikimedia.org/wiki/File:Sloth_crossing_wildlife_bridge.png) en Wikimedia Commons — fotografía de un perezoso cruzando un puente arbóreo en Costa Rica por `Cfgf20` (The Sloth Conservation Foundation), bajo licencia **[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)** (se conserva atribución en la interfaz, en *Cómo se calcula* y en este README).
 
 ---
 
