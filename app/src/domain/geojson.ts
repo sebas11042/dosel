@@ -1,14 +1,18 @@
-import { BRIDGE_IDS, BRIDGE_MAP, FRAGMENT_IDS, SCENARIO } from "./scenario";
+import { evaluateSelection } from "./connectivity";
+import { OPENFREEMAP_POSITRON_STYLE } from "./mapSources";
+import { BRIDGE_IDS, BRIDGE_MAP, FRAGMENT_IDS, FRAGMENT_LABELS, SCENARIO } from "./scenario";
 import type { BridgeId, EvaluationResult, FragmentId, SiteStatus } from "./types";
 
 type XY = readonly [number, number];
 type LngLat = [number, number];
 
+export { OPENFREEMAP_POSITRON_STYLE };
+
 /**
  * Geometría esquemática compartida en un plano local de 100 × 72 unidades.
- * Se proyecta tanto a la capa GeoJSON ilustrativa sobre el Pacífico Sur de Costa Rica
- * como a la vista de red/esquema cuando el mapa base no carga.
- * IMPORTANTE: Son polígonos ilustrativos, no mediciones reales ni ubicaciones validadas.
+ * Se proyecta a la capa GeoJSON ilustrativa sobre el Pacífico Sur de Costa Rica
+ * y también a la vista de respaldo en red cuando el mapa base no carga.
+ * Los polígonos son ilustrativos del escenario de demostración, no mediciones reales.
  */
 export const SCHEMATIC_BOUNDS = { width: 100, height: 72 } as const;
 
@@ -18,8 +22,8 @@ export const SCHEMATIC_FRAGMENTS: Readonly<Record<FragmentId, { readonly points:
     label: [22, 24]
   },
   B: {
-    points: [[49, 14], [56, 13], [60, 17], [60, 24], [56, 28], [50, 27], [48, 21]],
-    label: [54, 20.5]
+    points: [[48.5, 13.5], [56.2, 12.5], [60.6, 17], [60.5, 24.5], [56, 28.6], [49.5, 27.6], [47.6, 21]],
+    label: [54.2, 20.6]
   },
   C: {
     points: [[68, 7], [82, 5], [95, 9], [98, 22], [95, 35], [86, 44], [72, 46], [66, 40], [66, 28], [67, 16]],
@@ -36,8 +40,8 @@ export const SCHEMATIC_FRAGMENTS: Readonly<Record<FragmentId, { readonly points:
 };
 
 export const SCHEMATIC_ANCHORS: Readonly<Record<BridgeId, readonly [XY, XY]>> = {
-  P01: [[40.2, 20], [49.4, 20.4]],
-  P02: [[58.8, 20], [67.4, 20.8]],
+  P01: [[40.2, 20], [49.0, 20.4]],
+  P02: [[59.2, 20], [67.4, 20.8]],
   P03: [[22, 43.4], [22.5, 54.4]],
   P04: [[36.8, 60], [50.4, 61]],
   P05: [[70, 42.4], [60.6, 56.8]]
@@ -50,26 +54,23 @@ export const SCHEMATIC_ROADS: readonly { readonly id: string; readonly label: st
 ];
 
 /**
- * Referencia geográfica ilustrativa en el interior de la Península de Osa,
- * Pacífico Sur de Costa Rica (entorno general de Rancho Quemado / Rincón).
- * No corresponde a parcelas reales ni a sitios validados de instalación.
+ * Encuadre geográfico en el interior de la Península de Osa (Pacífico Sur de Costa Rica).
+ * Permite apreciar el relieve costero y los valles en la vista Terreno y el dosel real en Satélite.
  */
 export const COSTA_RICA_VIEW = {
   center: [-83.525, 8.695] as LngLat,
-  zoom: 12.6,
+  zoom: 12.65,
   minZoom: 7.5,
-  maxZoom: 15.5,
-  pitch: 24,
-  bearing: -10,
+  maxZoom: 15.2,
+  pitch: 0,
+  bearing: 0,
   bounds: [
     [-83.562, 8.668],
     [-83.488, 8.722]
   ] as [LngLat, LngLat]
 } as const;
 
-export const OPENFREEMAP_POSITRON_STYLE = "https://tiles.openfreemap.org/styles/positron";
-
-export const BASEMAP_ATTRIBUTION = "Capa DOSEL simulada";
+export const BASEMAP_ATTRIBUTION = "Capa DOSEL ficticia";
 
 function smoothClosed(points: readonly XY[], steps: number): XY[] {
   const out: XY[] = [];
@@ -116,10 +117,10 @@ export function fragmentLabelLngLat(id: FragmentId): LngLat {
 export interface FragmentGeoProperties {
   id: FragmentId;
   ha: number;
-  label: string;
   roleState: "block" | "group" | "iso";
   isLink: boolean;
   isEndpoint: boolean;
+  isPreviewJoined: boolean;
   heightMeters: number;
   simulated: true;
 }
@@ -130,6 +131,7 @@ export interface BridgeGeoProperties {
   to: FragmentId;
   cost: number;
   selected: boolean;
+  previewed: boolean;
   fieldState: SiteStatus["state"];
   focused: boolean;
   moving: boolean;
@@ -138,10 +140,17 @@ export interface BridgeGeoProperties {
 
 export function buildFragmentsGeoJSON(
   evaluation: EvaluationResult,
-  activeBridge: BridgeId | null
+  activeBridge: BridgeId | null,
+  previewSelection?: readonly BridgeId[] | null
 ): GeoJSON.FeatureCollection<GeoJSON.Polygon, FragmentGeoProperties> {
   const endpoints = new Set<FragmentId>(activeBridge ? BRIDGE_MAP[activeBridge].nodes : []);
   const links = new Set<FragmentId>(evaluation.largest.nodes.length > 2 ? evaluation.largest.links : []);
+  const previewEval = previewSelection ? evaluateSelection(SCENARIO, previewSelection) : null;
+  const previewJoined = new Set<FragmentId>(
+    previewEval
+      ? previewEval.largest.nodes.filter((n) => !evaluation.largest.nodes.includes(n))
+      : []
+  );
 
   return {
     type: "FeatureCollection",
@@ -164,11 +173,11 @@ export function buildFragmentsGeoJSON(
         properties: {
           id,
           ha,
-          label: isLink ? `${id} · ${ha} ha\nenlace` : `${id}\n${ha} ha`,
           roleState,
           isLink,
           isEndpoint: endpoints.has(id),
-          heightMeters: roleState === "block" ? 55 : roleState === "group" ? 36 : 20,
+          isPreviewJoined: previewJoined.has(id),
+          heightMeters: roleState === "block" ? 42 : roleState === "group" ? 26 : 14,
           simulated: true
         }
       };
@@ -189,6 +198,10 @@ export function buildFragmentLabelsGeoJSON(
         compIdx === 0 ? "block" : comp && comp.nodes.length > 1 ? "group" : "iso";
       const isLink = links.has(id);
       const ha = SCENARIO.patchesHa[id];
+      const meta = FRAGMENT_LABELS[id];
+      const title = isLink
+        ? `${meta.short} · ${ha} ha\nune ambos`
+        : `${meta.name}\n${ha} ha`;
       return {
         type: "Feature",
         geometry: {
@@ -197,7 +210,7 @@ export function buildFragmentLabelsGeoJSON(
         },
         properties: {
           id,
-          title: isLink ? `${id} ${ha} ha\nENLACE` : `${id}\n${ha} ha`,
+          title,
           roleState,
           isLink
         }
@@ -210,13 +223,16 @@ export function buildBridgesGeoJSON(
   selection: readonly BridgeId[],
   statuses: Readonly<Record<BridgeId, SiteStatus>>,
   activeBridge: BridgeId | null,
-  movingBridge: BridgeId | null
+  movingBridge: BridgeId | null,
+  previewSelection?: readonly BridgeId[] | null
 ): GeoJSON.FeatureCollection<GeoJSON.LineString, BridgeGeoProperties> {
+  const previewSet = new Set<BridgeId>(previewSelection ?? []);
   return {
     type: "FeatureCollection",
     features: BRIDGE_IDS.map((id) => {
       const bridge = BRIDGE_MAP[id];
       const [start, end] = SCHEMATIC_ANCHORS[id];
+      const selected = selection.includes(id);
       return {
         type: "Feature",
         id,
@@ -229,7 +245,8 @@ export function buildBridgesGeoJSON(
           from: bridge.nodes[0],
           to: bridge.nodes[1],
           cost: bridge.cost,
-          selected: selection.includes(id),
+          selected,
+          previewed: previewSet.has(id) && !selected,
           fieldState: statuses[id].state,
           focused: activeBridge === id,
           moving: movingBridge === id,
@@ -242,12 +259,14 @@ export function buildBridgesGeoJSON(
 
 export function buildEndpointsGeoJSON(
   selection: readonly BridgeId[],
-  activeBridge: BridgeId | null
+  activeBridge: BridgeId | null,
+  previewSelection?: readonly BridgeId[] | null
 ): GeoJSON.FeatureCollection<GeoJSON.Point, { bridgeId: BridgeId; selected: boolean; focused: boolean }> {
+  const previewSet = new Set<BridgeId>(previewSelection ?? []);
   const features: GeoJSON.Feature<GeoJSON.Point, { bridgeId: BridgeId; selected: boolean; focused: boolean }>[] = [];
   for (const id of BRIDGE_IDS) {
     const [a, b] = SCHEMATIC_ANCHORS[id];
-    const selected = selection.includes(id);
+    const selected = selection.includes(id) || previewSet.has(id);
     const focused = activeBridge === id;
     for (const pt of [a, b]) {
       features.push({
