@@ -184,7 +184,7 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
     const endpointSrc = map.getSource(ENDPOINT_SRC) as maplibregl.GeoJSONSource | undefined;
 
     fragSrc?.setData(buildFragmentsGeoJSON(d.evaluation, activeBridge, preview));
-    labelSrc?.setData(buildFragmentLabelsGeoJSON(d.evaluation));
+    labelSrc?.setData(buildFragmentLabelsGeoJSON(d.evaluation, preview));
     bridgeSrc?.setData(buildBridgesGeoJSON(d.selection, d.statuses, activeBridge, u.movingBridge, preview));
     endpointSrc?.setData(buildEndpointsGeoJSON(d.selection, activeBridge, preview));
 
@@ -333,7 +333,7 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
 
           // 2. Capa GeoJSON ficticia de zonas de bosque y sitios de puente
           map.addSource(FRAG_SRC, { type: "geojson", data: buildFragmentsGeoJSON(d.evaluation, activeBridge, u.previewSites) });
-          map.addSource(LABEL_SRC, { type: "geojson", data: buildFragmentLabelsGeoJSON(d.evaluation) });
+          map.addSource(LABEL_SRC, { type: "geojson", data: buildFragmentLabelsGeoJSON(d.evaluation, u.previewSites) });
           map.addSource(BRIDGE_SRC, {
             type: "geojson",
             data: buildBridgesGeoJSON(d.selection, d.statuses, activeBridge, u.movingBridge, u.previewSites)

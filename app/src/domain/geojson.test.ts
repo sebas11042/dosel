@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateSelection } from "./connectivity";
-import { buildBridgesGeoJSON, buildFragmentsGeoJSON } from "./geojson";
+import { buildBridgesGeoJSON, buildFragmentLabelsGeoJSON, buildFragmentsGeoJSON } from "./geojson";
 import { createPristineStatuses, SCENARIO } from "./scenario";
 
 describe("GeoJSON de comparación visual (puente sustituido y bosque incorporado)", () => {
@@ -23,5 +23,23 @@ describe("GeoJSON de comparación visual (puente sustituido y bosque incorporado
     expect(byFrag.D?.isPreviewLost).toBe(true);
     expect(byFrag.A?.isPreviewJoined).toBe(false);
     expect(byFrag.A?.isPreviewLost).toBe(false);
+    expect(byFrag.A?.isLink).toBe(false);
+    expect(byFrag.B?.isLink).toBe(true);
+  });
+
+  it("conserva el nombre de Bosque Oeste en 59 ha y destaca el puente del bosque pequeño en 84 ha y en previsualización", () => {
+    const eval59 = evaluateSelection(SCENARIO, ["P01", "P03"]);
+    const labels59 = Object.fromEntries(
+      buildFragmentLabelsGeoJSON(eval59).features.map((f) => [f.properties.id, f.properties.title])
+    );
+    expect(labels59.A).toBe("Bosque Oeste\n42 ha");
+    expect(labels59.B).toBe("Pequeño\n6 ha");
+
+    const labelsPreview = Object.fromEntries(
+      buildFragmentLabelsGeoJSON(eval59, ["P01", "P02"]).features.map((f) => [f.properties.id, f.properties.title])
+    );
+    expect(labelsPreview.A).toBe("Bosque Oeste\n42 ha");
+    expect(labelsPreview.B).toBe("6 ha\nune ambos");
+    expect(labelsPreview.C).toBe("Bosque Este\n36 ha");
   });
 });

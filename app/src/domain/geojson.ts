@@ -140,13 +140,20 @@ export interface BridgeGeoProperties {
   simulated: true;
 }
 
+function isSmallConnectorPatch(evaluation: EvaluationResult, id: FragmentId): boolean {
+  if (evaluation.largest.nodes.length <= 2 || !evaluation.largest.links.includes(id)) {
+    return false;
+  }
+  const ha = SCENARIO.patchesHa[id];
+  return evaluation.largest.nodes.every((other) => other === id || SCENARIO.patchesHa[other] > ha);
+}
+
 export function buildFragmentsGeoJSON(
   evaluation: EvaluationResult,
   activeBridge: BridgeId | null,
   previewSelection?: readonly BridgeId[] | null
 ): GeoJSON.FeatureCollection<GeoJSON.Polygon, FragmentGeoProperties> {
   const endpoints = new Set<FragmentId>(activeBridge ? BRIDGE_MAP[activeBridge].nodes : []);
-  const links = new Set<FragmentId>(evaluation.largest.nodes.length > 2 ? evaluation.largest.links : []);
   const previewEval = previewSelection ? evaluateSelection(SCENARIO, previewSelection) : null;
   const previewJoined = new Set<FragmentId>(
     previewEval
@@ -166,7 +173,7 @@ export function buildFragmentsGeoJSON(
       const comp = evaluation.components[compIdx];
       const roleState: "block" | "group" | "iso" =
         compIdx === 0 ? "block" : comp && comp.nodes.length > 1 ? "group" : "iso";
-      const isLink = links.has(id);
+      const isLink = isSmallConnectorPatch(evaluation, id) || Boolean(previewEval && isSmallConnectorPatch(previewEval, id));
       const ring = smoothClosed(SCHEMATIC_FRAGMENTS[id].points, 5).map(schematicToLngLat);
       if (ring[0]) ring.push(ring[0]);
       const ha = SCENARIO.patchesHa[id];
@@ -194,9 +201,10 @@ export function buildFragmentsGeoJSON(
 }
 
 export function buildFragmentLabelsGeoJSON(
-  evaluation: EvaluationResult
+  evaluation: EvaluationResult,
+  previewSelection?: readonly BridgeId[] | null
 ): GeoJSON.FeatureCollection<GeoJSON.Point, { id: FragmentId; title: string; roleState: "block" | "group" | "iso"; isLink: boolean }> {
-  const links = new Set<FragmentId>(evaluation.largest.nodes.length > 2 ? evaluation.largest.links : []);
+  const previewEval = previewSelection ? evaluateSelection(SCENARIO, previewSelection) : null;
   return {
     type: "FeatureCollection",
     features: FRAGMENT_IDS.map((id) => {
@@ -204,7 +212,7 @@ export function buildFragmentLabelsGeoJSON(
       const comp = evaluation.components[compIdx];
       const roleState: "block" | "group" | "iso" =
         compIdx === 0 ? "block" : comp && comp.nodes.length > 1 ? "group" : "iso";
-      const isLink = links.has(id);
+      const isLink = isSmallConnectorPatch(evaluation, id) || Boolean(previewEval && isSmallConnectorPatch(previewEval, id));
       const ha = SCENARIO.patchesHa[id];
       const meta = FRAGMENT_LABELS[id];
       const title = isLink
