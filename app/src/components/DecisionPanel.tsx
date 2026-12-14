@@ -3,11 +3,11 @@ import {
   ArrowRight,
   BookmarkCheck,
   Check,
-  ChevronDown,
-  ChevronUp,
+  ExternalLink,
   GitCompareArrows,
   History,
   Lock,
+  Play,
   Sparkles,
   X
 } from "lucide-react";
@@ -18,11 +18,13 @@ import {
   explainEvaluation,
   swapOptions
 } from "../domain/connectivity";
+import { REAL_CROSSING_MEDIA } from "../domain/references";
 import {
   BRIDGE_IDS,
   BRIDGE_LABELS,
   BRIDGE_MAP,
   FRAGMENT_LABELS,
+  ORG_META,
   SCENARIO,
   SITE_STATE_SHORT
 } from "../domain/scenario";
@@ -50,7 +52,6 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
   const best = derived.bestValid;
   const potentialGain = best ? best.ha - largest.ha : 0;
 
-  // Evaluar si el botón Guardar plan está habilitado
   let disableReason = "";
   if (derived.isGuest) {
     disableReason = "Modo invitado: solo exploración local.";
@@ -101,6 +102,7 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
             isFocused ? " is-focus" : ""
           }${isHovered ? " is-hover" : ""}`}
           aria-pressed={selected}
+          aria-label={`${meta.name}, une ${FRAGMENT_LABELS[bridge.nodes[0]].name} y ${FRAGMENT_LABELS[bridge.nodes[1]].name}`}
           onClick={() => actions.selectSite(id)}
           onMouseEnter={() => actions.setHoverBridge(id)}
           onMouseLeave={() => actions.setHoverBridge(null)}
@@ -113,7 +115,6 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
           <span className="place-copy">
             <span className="place-name">
               <b>{meta.name}</b>
-              <span className="place-code">{id}</span>
             </span>
             <small>
               {FRAGMENT_LABELS[bridge.nodes[0]].name} ({ha[bridge.nodes[0]]} ha) ↔ {FRAGMENT_LABELS[bridge.nodes[1]].name} (
@@ -135,7 +136,6 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
           </span>
         </button>
 
-        {/* Opciones directas al tocar un 3.er lugar cuando ya hay 2 elegidos */}
         {isFocused && swaps.length > 0 && derived.canEdit && (
           <div className="swap-drawer">
             <p>Ya elegiste 2 puentes. ¿Cuál quieres cambiar por {meta.name}?</p>
@@ -162,14 +162,13 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
           </div>
         )}
 
-        {/* Motivo de campo si el lugar está descartado */}
         {isExcluded && (isFocused || selected) && (
           <div className="excluded-drawer">
             <p>
               <b>No se puede usar por ahora:</b> «{st.reason ?? "Sin motivo registrado"}» ({actorDisplayName(st.by ?? "joel")}
               {st.date ? `, ${formatDateISO(st.date)}` : ""}).
             </p>
-            <p className="fine">Solo el equipo de campo (Joel Solís) puede volver a habilitar este lugar.</p>
+            <p className="fine">Solo el equipo de campo puede volver a habilitar este lugar.</p>
             <label className="switch">
               <input type="checkbox" checked={ui.hypoOpen} onChange={actions.toggleHypo} />
               <span className="sw-track" aria-hidden="true" />
@@ -177,7 +176,7 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
             </label>
             {ui.hypoOpen && reopenBest && (
               <p className="hypo-note">
-                Si {meta.name} ({id}) vuelve a estar disponible, la mejor opción sube a <b>{reopenBest.ha} ha</b> (
+                Si {meta.name} vuelve a estar disponible, la mejor opción sube a <b>{reopenBest.ha} ha</b> (
                 {pairHumanLabel(reopenBest.sites)}).
               </p>
             )}
@@ -188,53 +187,63 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
   };
 
   return (
-    <aside
-      className={`panel${ui.sheetExpanded ? " is-expanded" : ""}`}
-      id="panel"
-      aria-label="Panel de decisión"
-    >
-      {/* Tirador compacto para móvil que deja interactuar con el mapa */}
-      <button
-        type="button"
-        className="sheet-handle"
-        aria-expanded={ui.sheetExpanded}
-        onClick={() => actions.setSheetExpanded(!ui.sheetExpanded)}
-      >
-        <span className="sheet-grip" aria-hidden="true" />
-        <span className="sheet-summary">
-          <b>{largest.ha} ha</b> de bosque conectado · {derived.selection.length}/{SCENARIO.budget} puentes
-        </span>
-        {ui.sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
-      </button>
-
+    <aside className="panel" id="panel" aria-label="Panel de decisión">
       {ui.panelMode === "compare" ? (
         <ComparePanel store={store} />
       ) : (
         <div className="panel-inner">
-          {/* Pregunta central visible en el primer segundo */}
+          {/* Momento 1: Entender para qué existe DOSEL en 10 segundos */}
           <header className="hero-question">
-            <h1>¿Dónde pondrías dos puentes?</h1>
-            <p>Elige dos lugares para unir la mayor superficie de bosque.</p>
+            <span className="mobile-demo-pill">{ORG_META.projectTag}</span>
+            <h1>Tienes presupuesto para dos puentes. ¿Dónde los pondrías?</h1>
+            <p>Los puentes arbóreos ayudan a los animales a cruzar entre árboles separados por carreteras.</p>
+
+            <a
+              href={REAL_CROSSING_MEDIA.videoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="real-crossing-card"
+              title={`Abrir video original en YouTube (${REAL_CROSSING_MEDIA.videoOrganization}). Foto: ${REAL_CROSSING_MEDIA.thumbnailAuthor}, ${REAL_CROSSING_MEDIA.thumbnailLicense}.`}
+            >
+              <span className="rc-thumb-wrap">
+                <img
+                  src={REAL_CROSSING_MEDIA.thumbnailSrc}
+                  alt={REAL_CROSSING_MEDIA.thumbnailAlt}
+                  width={76}
+                  height={52}
+                  loading="lazy"
+                />
+                <span className="rc-play" aria-hidden="true">
+                  <Play size={12} fill="currentColor" />
+                </span>
+              </span>
+              <span className="rc-copy">
+                <span className="rc-title">
+                  <b>{REAL_CROSSING_MEDIA.videoActionLabel}</b>
+                  <ExternalLink size={12} aria-hidden="true" />
+                </span>
+                <small>{REAL_CROSSING_MEDIA.videoSubtitle}</small>
+              </span>
+            </a>
           </header>
 
-          {/* Aviso de cambio tras inspección de Joel: conserva propuesta guardada + nueva mejor opción */}
+          {/* Momento 3 (regreso de Ana): conserva el plan de 84 ha, explica hallazgo de Joel y nueva mejor opción */}
           {!derived.isGuest && flagged && flaggedInfo && (
             <section className="review-banner" role="status">
               <div className="rb-head">
                 <AlertTriangle size={16} aria-hidden="true" />
-                <b>Tu plan guardado ({flagged.ha} ha) requiere revisión</b>
+                <b>Plan guardado · {flagged.ha} ha (requiere revisión)</b>
               </div>
               <p>
-                {actorDisplayName(flaggedInfo.lastAffecting?.actor ?? "joel")} marcó{" "}
-                <b>
-                  {flaggedInfo.invalidSites.map((s) => `${BRIDGE_LABELS[s].name} (${s})`).join(", ")}
-                </b>{" "}
-                como no disponible
+                {actorDisplayName(flaggedInfo.lastAffecting?.actor ?? "joel")} observó que{" "}
+                <b>{flaggedInfo.invalidSites.map((s) => BRIDGE_LABELS[s].name).join(", ")}</b> no se puede usar por ahora
                 {flaggedInfo.lastAffecting?.to.reason ? `: «${flaggedInfo.lastAffecting.to.reason}»` : ""}.
               </p>
               <p className="rb-next">
                 {best
-                  ? `Quedan ${derived.combos.filter((c) => c.valid).length} opciones válidas; la mejor ahora conecta ${best.ha} ha.`
+                  ? `Al descartar ese cruce ya no se pueden unir los dos bosques grandes; quedan ${
+                      derived.combos.filter((c) => c.valid).length
+                    } opciones válidas y la mejor disponible ahora es de ${best.ha} ha.`
                   : "Ahora mismo no quedan dos lugares disponibles para completar un plan."}
               </p>
               <div className="rb-actions">
@@ -251,17 +260,17 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
             </section>
           )}
 
-          {/* Aviso cuando Joel reabre un sitio descartado */}
+          {/* Recuperación de 84 ha cuando Joel reabre el sitio */}
           {!derived.isGuest && !flagged && latestUnseenReopen && best && (
             <section className="reopen-banner" role="status">
               <p>
-                <b>{BRIDGE_LABELS[latestUnseenReopen.site].name} ({latestUnseenReopen.site}) volvió a habilitarse</b> por{" "}
-                {actorDisplayName(latestUnseenReopen.actor)}. Ya vuelve a estar disponible la opción de <b>{best.ha} ha</b>.
+                <b>{BRIDGE_LABELS[latestUnseenReopen.site].name} volvió a habilitarse</b> por{" "}
+                {actorDisplayName(latestUnseenReopen.actor)}. Ya se recuperó la opción de <b>{best.ha} ha</b>.
               </p>
               <div className="rb-actions">
                 {!sameSiteSet(best.sites, derived.selection) && (
                   <button type="button" className="btn sm primary" onClick={actions.applyBestValid}>
-                    Ver plan de {best.ha} ha
+                    Usar plan de {best.ha} ha
                   </button>
                 )}
                 <button type="button" className="btn sm ghost" onClick={actions.dismissNotice}>
@@ -271,7 +280,6 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
             </section>
           )}
 
-          {/* Aviso si el borrador quedó en versión anterior sin usar sitios excluidos */}
           {!derived.isGuest &&
             derived.usesExcluded.length === 0 &&
             derived.stale &&
@@ -303,15 +311,13 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
               <span id="hConnected" className="cc-label">
                 Bosque conectado
               </span>
-              {potentialGain > 0 && (
+              {potentialGain > 0 && best && (
                 <span className="gain-chip">
                   <Sparkles size={12} aria-hidden="true" />
-                  Hasta {best?.ha} ha disponibles
+                  Mejor opción · {best.ha} ha
                 </span>
               )}
-              {potentialGain === 0 && best && (
-                <span className="best-chip">Mejor opción disponible</span>
-              )}
+              {potentialGain === 0 && best && <span className="best-chip">Mejor opción disponible</span>}
             </div>
 
             <div className="cc-metric">
@@ -328,7 +334,6 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
               <span className="cc-total">de {ev.totalHa} ha</span>
             </div>
 
-            {/* Barra de bosque conectado vs separado */}
             <div
               className="forest-bar"
               role="img"
@@ -357,7 +362,7 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
             <p className="cc-explain">{explain.plainHeadline}</p>
           </section>
 
-          {/* Selección de lugares para un puente */}
+          {/* Selección de lugares */}
           <section className="places-sec" aria-labelledby="hPlaces">
             <header className="sec-head">
               <h2 id="hPlaces">Lugares para un puente</h2>
@@ -369,7 +374,7 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
             <ul className="places-list">{BRIDGE_IDS.map(renderPlaceRow)}</ul>
           </section>
 
-          {/* Acciones principales siempre visibles */}
+          {/* Acciones principales */}
           <footer className="panel-footer">
             {ui.saveError && (
               <div className="alert warn" role="alert">
@@ -405,7 +410,7 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
             {ui.lastSavedId && !ui.saveError && (
               <p className="saved-ok" role="status">
                 <BookmarkCheck size={14} aria-hidden="true" />
-                Plan guardado en historial ({ui.lastSavedId} · {largest.ha} ha).
+                Plan guardado en historial ({largest.ha} ha).
               </p>
             )}
 
