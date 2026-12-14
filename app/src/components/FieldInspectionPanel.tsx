@@ -141,7 +141,7 @@ export function FieldInspectionPanel({ store }: FieldInspectionPanelProps) {
           )}
         </motion.section>
 
-        {canUndo && last && last.type === "inspection" && (
+        {!store.connected && canUndo && last && last.type === "inspection" && (
           <div className="undo-box" role="status">
             <p>
               Reportado ({formatTime(last.at)})

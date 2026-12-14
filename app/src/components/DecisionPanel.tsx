@@ -396,7 +396,7 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
                       <b>No se pudo guardar</b> (fallo de red simulado). Reintentar usa la misma clave y no duplica el registro.
                     </p>
                     <div className="row-actions">
-                      <button type="button" className="btn sm primary" onClick={actions.saveProposal}>
+                      <button type="button" className="btn sm primary" onClick={actions.saveProposal} disabled={store.syncing}>
                         Reintentar guardado
                       </button>
                     </div>
@@ -431,7 +431,7 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
               <button
                 type="button"
                 className="btn"
-                disabled={saveDisabled}
+                disabled={saveDisabled || store.syncing}
                 title={disableReason || "Guardar este plan en el historial"}
                 onClick={actions.saveProposal}
               >

@@ -8,10 +8,11 @@ import { MethodologyDialog } from "./components/MethodologyDialog";
 import { TerritoryMap } from "./components/TerritoryMap";
 import { ToastBar } from "./components/ToastBar";
 import { TopBar } from "./components/TopBar";
+import type { ConnectedProject } from "./state/useDoselStore";
 import { useDoselStore } from "./state/useDoselStore";
 
-export function App() {
-  const store = useDoselStore();
+export function App({ connected }: { connected?: ConnectedProject } = {}) {
+  const store = useDoselStore(undefined, connected);
   const { derived, ui, actions } = store;
 
   useEffect(() => {

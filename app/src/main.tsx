@@ -3,12 +3,14 @@ import { MotionConfig } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { AmplifyAccess } from "./AmplifyAccess";
+import { amplifyRepository } from "./services/amplifyRepository";
 import "./styles/app.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
-      <App />
+      {amplifyRepository.enabled ? <AmplifyAccess /> : <App />}
     </MotionConfig>
   </StrictMode>
 );

@@ -105,7 +105,7 @@ export function ConfirmInspectionModal({ store }: ConfirmInspectionModalProps) {
                   Volver a editar
                 </button>
               </Dialog.Close>
-              <button type="button" className="btn primary" onClick={actions.confirmFieldInspection}>
+              <button type="button" className="btn primary" onClick={actions.confirmFieldInspection} disabled={store.syncing}>
                 Confirmar reporte
               </button>
             </div>

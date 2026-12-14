@@ -74,8 +74,8 @@ export function MethodologyDialog({ store }: MethodologyDialogProps) {
               <p>
                 El mapa base de la <b>Península de Osa (Costa Rica)</b>, el relieve y la imagen satelital provienen de fuentes
                 abiertas reales sin clave API. Sin embargo, los polígonos de bosque, las hectáreas, los cinco lugares y las cuentas
-                de Ana Vargas y Joel Solís son un <b>escenario de demostración</b> guardado solo en este navegador (
-                <code>localStorage</code>). Las hectáreas expresan conectividad teórica del modelo y no equivalen a mediciones de
+                de Ana Vargas y Joel Solís son un <b>escenario de demostración</b> con cambios {store.connected ? "compartidos en Amplify" : "guardados en este navegador"}. 
+                Las hectáreas expresan conectividad teórica del modelo y no equivalen a mediciones de
                 campo ni a uso observado por fauna.
               </p>
               <ul className="source-list">

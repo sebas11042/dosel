@@ -21,6 +21,8 @@ import type {
   SiteStatus
 } from "../domain/types";
 import { isDraftDirty, lastAvailabilityEvent, LocalProjectRepository, STORAGE_KEY } from "../services/localRepository";
+import { amplifyRepository } from "../services/amplifyRepository";
+import type { Member, SharedState } from "../services/amplifyRepository";
 import type { ProjectRepository } from "../services/repository";
 
 export type BasemapStatus = "loading" | "ready" | "error";
@@ -101,11 +103,13 @@ function initialBasemapFailFlag(): boolean {
   return params.get("basemap") === "fail" || params.get("offlineMap") === "1";
 }
 
-export function useDoselStore(customRepo?: ProjectRepository) {
-  const repoRef = useRef<ProjectRepository>(customRepo ?? new LocalProjectRepository());
+export type ConnectedProject = { member: Member; initial: SharedState; logout(): Promise<void> };
+
+export function useDoselStore(customRepo?: ProjectRepository, connected?: ConnectedProject) {
+  const repoRef = useRef<ProjectRepository>(customRepo ?? new LocalProjectRepository(connected ? { storage: null } : undefined));
   const repo = repoRef.current;
 
-  const [snapshot, setSnapshot] = useState<ProjectSnapshot>(() => repo.load());
+  const [snapshot, setSnapshot] = useState<ProjectSnapshot>(() => connected?.initial.snapshot ?? repo.load());
   const [hoverBridge, setHoverBridge] = useState<BridgeId | null>(null);
   const [focusBridge, setFocusBridge] = useState<BridgeId | null>(null);
   const [movingBridge, setMovingBridge] = useState<BridgeId | null>(null);
@@ -143,8 +147,25 @@ export function useDoselStore(customRepo?: ProjectRepository) {
     typeof window !== "undefined" ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false
   );
 
+  const revision = useRef(connected?.initial.revision ?? 0);
+  const operation = useRef(false);
+  const [syncing, setSyncing] = useState(false);
+
+  const transact = useCallback(async (work: () => Promise<void>) => {
+    if (operation.current) return;
+    operation.current = true;
+    setSyncing(true);
+    try {
+      await work();
+    } finally {
+      operation.current = false;
+      setSyncing(false);
+    }
+  }, []);
+
   // Sincronizar cambios entre pestañas del mismo navegador
   useEffect(() => {
+    if (connected) return;
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) {
         setSnapshot(repo.load());
@@ -152,7 +173,7 @@ export function useDoselStore(customRepo?: ProjectRepository) {
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [repo]);
+  }, [repo, connected]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -173,6 +194,31 @@ export function useDoselStore(customRepo?: ProjectRepository) {
   const showToast = useCallback((text: string, undoEventId?: string) => {
     setToast({ id: Date.now(), text, undoEventId });
   }, []);
+
+  const readShared = useCallback(async (afterSave = false) => {
+    if (!connected) return;
+    const next = await amplifyRepository.load(connected.member);
+    revision.current = next.revision;
+    setSnapshot((previous) => ({
+      ...next.snapshot,
+      seen: previous.seen,
+      drafts: !afterSave && isDraftDirty(previous, "ana")
+        ? { ...next.snapshot.drafts, ana: previous.drafts.ana }
+        : next.snapshot.drafts,
+    }));
+    return next.snapshot.saved.at(-1);
+  }, [connected]);
+
+  const refreshShared = useCallback(() => {
+    void transact(async () => {
+      try {
+        await readShared();
+        showToast("Proyecto actualizado desde Amplify.");
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : "No se pudo actualizar el proyecto.");
+      }
+    });
+  }, [transact, readShared, showToast]);
 
   const derived = useMemo(() => {
     const user = snapshot.activeUser ? PROFILES[snapshot.activeUser] : null;
@@ -326,6 +372,7 @@ export function useDoselStore(customRepo?: ProjectRepository) {
       }
       setSnapshot((prev) => repo.updateDraft(prev, owner, sites, baseVersion, savedId));
       setPulseToken((t) => t + 1);
+      setPendingRetryKey(null);
       setSaveError(null);
       setLastSavedId(null);
       setMovingBridge(null);
@@ -353,10 +400,17 @@ export function useDoselStore(customRepo?: ProjectRepository) {
   );
 
   const logout = useCallback(() => {
+    if (connected) {
+      void transact(async () => {
+        try { await connected.logout(); }
+        catch (error) { showToast(error instanceof Error ? error.message : "No se pudo cerrar sesión."); }
+      });
+      return;
+    }
     setSnapshot((prev) => repo.setActiveUser(prev, null));
     setMenuOpen(false);
     setConfirmOpen(false);
-  }, [repo]);
+  }, [repo, connected, transact, showToast]);
 
   const selectSite = useCallback(
     (id: BridgeId) => {
@@ -449,8 +503,29 @@ export function useDoselStore(customRepo?: ProjectRepository) {
 
   const saveProposal = useCallback(() => {
     if (!snapshot.activeUser) return;
-    const key = pendingRetryKey ?? `op-${Date.now()}-${snapshot.counters.saved + 1}`;
+    const key = pendingRetryKey ?? (connected ? crypto.randomUUID() : `op-${Date.now()}-${snapshot.counters.saved + 1}`);
     setPendingRetryKey(key);
+    if (connected) {
+      void transact(async () => {
+        try {
+          if (derived.draft && derived.draft.baseVersion < snapshot.version) {
+            throw new Error("La disponibilidad cambió. Revisa y actualiza tu selección.");
+          }
+          await amplifyRepository.save({
+            actor: connected.member, sites: derived.selection,
+            expectedVersion: snapshot.version, retryKey: key,
+          }, revision.current);
+          const saved = await readShared(true);
+          setPendingRetryKey(null);
+          setSaveError(null);
+          setLastSavedId(saved?.id ?? null);
+          showToast("Propuesta guardada en el proyecto compartido.");
+        } catch (error) {
+          showToast(error instanceof Error ? error.message : "No se pudo guardar la propuesta.");
+        }
+      });
+      return;
+    }
     const result = repo.saveProposal(snapshot, {
       actor: snapshot.activeUser,
       sites: derived.selection,
@@ -471,7 +546,7 @@ export function useDoselStore(customRepo?: ProjectRepository) {
     showToast(
       `Guardada ${result.data.saved.id} · ${pairLabel(result.data.saved.sites)} · ${result.data.saved.ha} ha · base v${result.data.saved.baseVersion}`
     );
-  }, [repo, snapshot, derived.selection, derived.draft, pendingRetryKey, showToast]);
+  }, [repo, snapshot, derived.selection, derived.draft, pendingRetryKey, showToast, connected, transact, readShared]);
 
   const dismissNotice = useCallback(() => {
     setSnapshot((prev) => repo.markSeen(prev, "ana"));
@@ -555,6 +630,25 @@ export function useDoselStore(customRepo?: ProjectRepository) {
   const confirmFieldInspection = useCallback(() => {
     if (!snapshot.activeUser || !fieldForm.state) return;
     const reasonText = [fieldForm.reason, fieldForm.detail.trim()].filter(Boolean).join(" · ");
+    if (connected) {
+      const state = fieldForm.state;
+      void transact(async () => {
+        try {
+          await amplifyRepository.inspect({
+            actor: connected.member, site: fieldForm.site, state, reason: reasonText,
+            date: fieldForm.date, expectedVersion: snapshot.version,
+          }, revision.current);
+          await readShared();
+          setConfirmOpen(false);
+          setFieldForm((cur) => ({ site: cur.site, state: null, reason: null, detail: "", date: todayISO(), error: null }));
+          showToast("Inspección guardada en el proyecto compartido.");
+        } catch (error) {
+          setConfirmOpen(false);
+          setFieldForm((form) => ({ ...form, error: error instanceof Error ? error.message : "No se pudo guardar la inspección." }));
+        }
+      });
+      return;
+    }
     const result = repo.recordInspection(snapshot, {
       actor: snapshot.activeUser,
       site: fieldForm.site,
@@ -575,7 +669,7 @@ export function useDoselStore(customRepo?: ProjectRepository) {
       `${fieldForm.site} registrado como ${SITE_STATE_SHORT[fieldForm.state].toLowerCase()} · disponibilidad v${result.data.snapshot.version}`,
       result.data.eventId
     );
-  }, [repo, snapshot, fieldForm, showToast]);
+  }, [repo, snapshot, fieldForm, showToast, connected, transact, readShared]);
 
   const undoInspection = useCallback(
     (eventId: string) => {
@@ -642,6 +736,8 @@ export function useDoselStore(customRepo?: ProjectRepository) {
   }, [basemapStatus]);
 
   return {
+    connected: Boolean(connected),
+    syncing,
     snapshot,
     derived,
     ui: {
@@ -673,6 +769,7 @@ export function useDoselStore(customRepo?: ProjectRepository) {
     actions: {
       login,
       logout,
+      refreshShared,
       selectSite,
       replaceBridge,
       removeBridge,

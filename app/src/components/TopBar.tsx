@@ -1,5 +1,5 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronDown, HelpCircle, History, LogOut, RotateCcw, WifiOff } from "lucide-react";
+import { Check, ChevronDown, HelpCircle, History, LogOut, RefreshCw, RotateCcw, WifiOff } from "lucide-react";
 import { ORG_META, PROFILES } from "../domain/scenario";
 import type { ProfileId } from "../domain/types";
 import type { DoselStore } from "../state/useDoselStore";
@@ -22,7 +22,7 @@ export function TopBar({ store }: TopBarProps) {
         <span className="topbar-sep" aria-hidden="true" />
         <div className="project-id">
           <span className="project-name">{ORG_META.project}</span>
-          <span className="demo-tag" title="Territorio, sitios y perfiles ficticios guardados localmente en este navegador">
+          <span className="demo-tag" title={store.connected ? "Territorio y perfiles ficticios. Cambios compartidos en Amplify." : "Escenario guardado en este navegador"}>
             {ORG_META.projectTag}
           </span>
           {derived.isGuest && <span className="demo-tag is-guest">Solo lectura</span>}
@@ -30,6 +30,11 @@ export function TopBar({ store }: TopBarProps) {
       </div>
 
       <div className="topbar-right">
+        {store.connected && <button type="button" className="top-action" disabled={store.syncing}
+          onClick={actions.refreshShared} aria-label="Actualizar proyecto">
+          <RefreshCw size={15} aria-hidden="true" />
+          <span className="top-action-label">Actualizar proyecto</span>
+        </button>}
         {!derived.isGuest && (
           <button
             type="button"
@@ -75,6 +80,7 @@ export function TopBar({ store }: TopBarProps) {
 
             <DropdownMenu.Portal>
               <DropdownMenu.Content className="id-menu" align="end" sideOffset={8}>
+                {!store.connected && <>
                 <DropdownMenu.Label className="menu-label">Cambiar perfil (demostración local)</DropdownMenu.Label>
                 <DropdownMenu.RadioGroup value={user.id} onValueChange={(v) => actions.login(v as ProfileId)}>
                   {(Object.keys(PROFILES) as ProfileId[]).map((pid) => {
@@ -130,9 +136,10 @@ export function TopBar({ store }: TopBarProps) {
                   <RotateCcw size={14} aria-hidden="true" />
                   <span>Reiniciar escenario a 59 ha</span>
                 </DropdownMenu.Item>
-                <DropdownMenu.Item className="menu-item plain" onSelect={actions.logout}>
+                </>}
+                <DropdownMenu.Item className="menu-item plain" onSelect={actions.logout} disabled={store.syncing}>
                   <LogOut size={14} aria-hidden="true" />
-                  <span>Cambiar desde pantalla de acceso</span>
+                  <span>{store.connected ? "Cerrar sesión" : "Cambiar desde pantalla de acceso"}</span>
                 </DropdownMenu.Item>
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
