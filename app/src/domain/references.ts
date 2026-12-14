@@ -1,3 +1,6 @@
+/// <reference types="vite/client" />
+import thumbnail from "../assets/cruce-real-perezoso.jpg";
+
 /**
  * Referencias públicas verificadas sobre puentes arbóreos reales en Costa Rica.
  * DOSEL no representa a estas organizaciones ni usa datos privados.
@@ -8,7 +11,7 @@ export const REAL_CROSSING_MEDIA = {
   videoOrganization: "Conservación Osa",
   videoActionLabel: "Ver un cruce real",
   videoSubtitle: "Video real · Conservación Osa (YouTube)",
-  thumbnailSrc: "/cruce-real-perezoso.jpg",
+  thumbnailSrc: thumbnail,
   thumbnailAlt: "Perezoso de tres dedos cruzando una carretera por un puente arbóreo de cuerda en Costa Rica",
   thumbnailSourceUrl: "https://commons.wikimedia.org/wiki/File:Sloth_crossing_wildlife_bridge.png",
   thumbnailAuthor: "Cfgf20 (The Sloth Conservation Foundation, Costa Rica)",

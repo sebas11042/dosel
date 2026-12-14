@@ -10,7 +10,7 @@ import "./styles/app.css";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
-      {amplifyRepository.enabled ? <AmplifyAccess /> : <App />}
+      {amplifyRepository.enabled && !new URLSearchParams(location.search).has("demo") ? <AmplifyAccess /> : <App />}
     </MotionConfig>
   </StrictMode>
 );

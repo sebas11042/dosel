@@ -59,11 +59,12 @@ export function AmplifyAccess() {
       <form className="access-card" onSubmit={login} aria-labelledby="amplify-access">
         <DoselBrand tone="light" />
         <h1 id="amplify-access">Entra a DOSEL</h1>
-        <p>Proyecto compartido · Amplify local</p>
+        <p>Proyecto compartido · Osa</p>
         <p><label>Correo<br /><input required type="email" name="email" autoComplete="username" /></label></p>
         <p><label>Contraseña<br /><input required type="password" name="password" autoComplete="current-password" /></label></p>
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="btn primary" disabled={busy}>{busy ? "Conectando…" : "Entrar"}</button>
+        <p><a href="?demo">Explorar el escenario de demostración</a></p>
       </form>
     </main>
   );

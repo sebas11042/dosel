@@ -19,7 +19,8 @@ export function ComparePanel({ store }: ComparePanelProps) {
   const curSameAsBest = Boolean(best && sameSiteSet(best.sites, derived.selection));
   const validCount = derived.combos.filter((c) => c.valid).length;
 
-  const leftTitle = curSameAsBest ? "Plan inicial" : "Tu plan";
+  const blocked = !curSameAsBest && derived.usesExcluded.length > 0;
+  const leftTitle = curSameAsBest ? "Plan inicial" : blocked ? "Plan anterior · no disponible" : "Tu plan";
   const leftSites = curSameAsBest ? SCENARIO.initial : derived.selection;
   const leftHa = curSameAsBest ? derived.initialEvaluation.largest.ha : curHa;
 
@@ -58,7 +59,11 @@ export function ComparePanel({ store }: ComparePanelProps) {
         <h2>Comparar opciones</h2>
         <p className="sub">
           {best
-            ? `Con los mismos dos puentes puedes pasar de ${leftHa} a ${best.ha} hectáreas.`
+            ? blocked
+              ? "Un cruce de tu plan quedó descartado. Esta es la alternativa disponible con el mismo presupuesto."
+              : gain > 0
+                ? `Cambia un puente para conectar hasta ${best.ha} hectáreas.`
+                : "Tu selección ya alcanza la mejor superficie disponible."
             : "No hay suficientes lugares disponibles para formar un par de dos puentes."}
         </p>
       </div>
@@ -68,7 +73,7 @@ export function ComparePanel({ store }: ComparePanelProps) {
           <div className="h2h-cards">
             <div className="h2h-card">
               <span className="h2h-kicker">
-                {leftTitle} · {leftHa} ha
+                {leftTitle}
               </span>
               <p className="h2h-num num">
                 {leftHa}
@@ -88,7 +93,7 @@ export function ComparePanel({ store }: ComparePanelProps) {
             <div className="h2h-card is-best">
               <span className="h2h-kicker">
                 <Sparkles size={12} aria-hidden="true" />
-                {rightTitle} · {rightHa} ha
+                {rightTitle}
               </span>
               <p className="h2h-num num">
                 {rightHa}

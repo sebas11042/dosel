@@ -309,7 +309,7 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
           <section className="connected-card" aria-labelledby="hConnected">
             <div className="cc-top">
               <span id="hConnected" className="cc-label">
-                Bosque conectado
+                {derived.usesExcluded.length ? "Resultado del plan anterior" : "Bosque conectado"}
               </span>
               {potentialGain > 0 && best && (
                 <span className="gain-chip">
@@ -317,9 +317,10 @@ export function DecisionPanel({ store }: DecisionPanelProps) {
                   Mejor opción · {best.ha} ha
                 </span>
               )}
-              {potentialGain === 0 && best && <span className="best-chip">Mejor opción disponible</span>}
+              {potentialGain === 0 && best && !derived.usesExcluded.length && <span className="best-chip">Mejor opción disponible</span>}
             </div>
 
+            {derived.usesExcluded.length > 0 && <p className="sub">Incluye un cruce que no se puede usar hoy.</p>}
             <div className="cc-metric">
               <motion.span
                 key={`${largest.ha}-${ui.pulseToken}`}
