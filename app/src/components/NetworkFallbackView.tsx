@@ -25,6 +25,9 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
   const previewJoined = new Set<FragmentId>(
     previewEval ? previewEval.largest.nodes.filter((n) => !derived.evaluation.largest.nodes.includes(n)) : []
   );
+  const previewLost = new Set<FragmentId>(
+    previewEval ? derived.evaluation.largest.nodes.filter((n) => !previewEval.largest.nodes.includes(n)) : []
+  );
   const ha = SCENARIO.patchesHa;
 
   const S = 8;
@@ -85,6 +88,7 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
           const isLink = links.has(id);
           const isEndpoint = endpoints.has(id);
           const isPreview = previewJoined.has(id);
+          const isLost = previewLost.has(id);
           const isDim = mini && !isEndpoint;
           const frag = SCHEMATIC_FRAGMENTS[id];
           const scaledPts = frag.points.map(([x, y]) => [sx(x), sy(y)] as const);
@@ -98,6 +102,7 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
             isLink ? "is-link" : "",
             isEndpoint ? "is-endpoint" : "",
             isPreview ? "is-preview" : "",
+            isLost ? "is-lost" : "",
             isDim ? "is-dim" : ""
           ]
             .filter(Boolean)
@@ -142,7 +147,9 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
 
           const st = derived.statuses[id].state;
           const selected = derived.selection.includes(id);
-          const previewed = Boolean(ui.previewSites?.includes(id) && !selected);
+          const hasPreview = Boolean(ui.previewSites && ui.previewSites.length > 0);
+          const previewed = hasPreview && Boolean(ui.previewSites?.includes(id)) && !selected;
+          const replaced = hasPreview && selected && !ui.previewSites?.includes(id);
           const focused = (compactFocusBridge ?? ui.focusBridge) === id;
           const hovered = ui.hoverBridge === id;
           const moving = ui.movingBridge === id;
@@ -153,6 +160,7 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
             "sch-bridge",
             selected ? "is-selected" : "is-candidate",
             previewed ? "is-preview" : "",
+            replaced ? "is-replaced" : "",
             st === "excluded" ? "is-excluded" : "",
             st === "inconclusive" ? "is-pending" : "",
             focused ? "is-focus" : "",
@@ -213,11 +221,14 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
                   </g>
                 )}
               </g>
-              {pv && (
-                <g transform={`translate(${midX} ${midY - 29})`} className={`sch-b-badge ${pv.delta > 0 ? "is-up" : ""}`}>
-                  <rect x={-26} y={-9} width={52} height={18} rx={4} />
+              {(previewed || replaced || pv) && (
+                <g
+                  transform={`translate(${midX} ${midY - 29})`}
+                  className={`sch-b-badge ${previewed || (pv && pv.delta > 0) ? "is-up" : replaced ? "is-replaced" : ""}`}
+                >
+                  <rect x={-36} y={-9} width={72} height={18} rx={4} />
                   <text y={4} textAnchor="middle">
-                    {pv.text}
+                    {previewed ? "Nuevo" : replaced ? "Se sustituye" : pv?.text}
                   </text>
                 </g>
               )}

@@ -121,6 +121,7 @@ export interface FragmentGeoProperties {
   isLink: boolean;
   isEndpoint: boolean;
   isPreviewJoined: boolean;
+  isPreviewLost: boolean;
   heightMeters: number;
   simulated: true;
 }
@@ -132,6 +133,7 @@ export interface BridgeGeoProperties {
   cost: number;
   selected: boolean;
   previewed: boolean;
+  replaced: boolean;
   fieldState: SiteStatus["state"];
   focused: boolean;
   moving: boolean;
@@ -149,6 +151,11 @@ export function buildFragmentsGeoJSON(
   const previewJoined = new Set<FragmentId>(
     previewEval
       ? previewEval.largest.nodes.filter((n) => !evaluation.largest.nodes.includes(n))
+      : []
+  );
+  const previewLost = new Set<FragmentId>(
+    previewEval
+      ? evaluation.largest.nodes.filter((n) => !previewEval.largest.nodes.includes(n))
       : []
   );
 
@@ -177,6 +184,7 @@ export function buildFragmentsGeoJSON(
           isLink,
           isEndpoint: endpoints.has(id),
           isPreviewJoined: previewJoined.has(id),
+          isPreviewLost: previewLost.has(id),
           heightMeters: roleState === "block" ? 42 : roleState === "group" ? 26 : 14,
           simulated: true
         }
@@ -228,6 +236,7 @@ export function buildBridgesGeoJSON(
   movingBridge: BridgeId | null,
   previewSelection?: readonly BridgeId[] | null
 ): GeoJSON.FeatureCollection<GeoJSON.LineString, BridgeGeoProperties> {
+  const hasPreview = Boolean(previewSelection && previewSelection.length > 0);
   const previewSet = new Set<BridgeId>(previewSelection ?? []);
   return {
     type: "FeatureCollection",
@@ -248,7 +257,8 @@ export function buildBridgesGeoJSON(
           to: bridge.nodes[1],
           cost: bridge.cost,
           selected,
-          previewed: previewSet.has(id) && !selected,
+          previewed: hasPreview && previewSet.has(id) && !selected,
+          replaced: hasPreview && selected && !previewSet.has(id),
           fieldState: statuses[id].state,
           focused: activeBridge === id,
           moving: movingBridge === id,

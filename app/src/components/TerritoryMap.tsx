@@ -74,11 +74,16 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
     }
 
     // Contraste adaptado: verde helecho rico sobre mapa claro; velos nítidos de alto contraste sobre satélite
+    const transMs = latestRef.current.ui.reducedMotion ? 0 : 260;
     if (map.getLayer("dosel-fragments-fill")) {
+      map.setPaintProperty("dosel-fragments-fill", "fill-color-transition", { duration: transMs, delay: 0 });
+      map.setPaintProperty("dosel-fragments-fill", "fill-opacity-transition", { duration: transMs, delay: 0 });
       map.setPaintProperty("dosel-fragments-fill", "fill-color", [
         "case",
         ["boolean", ["get", "isPreviewJoined"], false],
-        isSat ? "#fbbf24" : "#388664",
+        isSat ? "#4ade80" : "#2f7a5a",
+        ["boolean", ["get", "isPreviewLost"], false],
+        isSat ? "#cbd5e1" : "#9db8ae",
         ["boolean", ["get", "isLink"], false],
         isSat ? "#4ade80" : "#347d5d",
         ["==", ["get", "roleState"], "block"],
@@ -90,7 +95,9 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
       map.setPaintProperty("dosel-fragments-fill", "fill-opacity", [
         "case",
         ["boolean", ["get", "isPreviewJoined"], false],
-        isSat ? 0.34 : 0.72,
+        isSat ? 0.42 : 0.84,
+        ["boolean", ["get", "isPreviewLost"], false],
+        isSat ? 0.16 : 0.42,
         ["==", ["get", "roleState"], "block"],
         isSat ? 0.28 : 0.78,
         ["==", ["get", "roleState"], "group"],
@@ -100,10 +107,13 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
     }
 
     if (map.getLayer("dosel-fragments-outline")) {
+      map.setPaintProperty("dosel-fragments-outline", "line-color-transition", { duration: transMs, delay: 0 });
       map.setPaintProperty("dosel-fragments-outline", "line-color", [
         "case",
         ["boolean", ["get", "isPreviewJoined"], false],
         "#f59e0b",
+        ["boolean", ["get", "isPreviewLost"], false],
+        isSat ? "#94a3b8" : "#64748b",
         ["boolean", ["get", "isEndpoint"], false],
         "#f59e0b",
         ["boolean", ["get", "isLink"], false],
@@ -115,7 +125,7 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
       map.setPaintProperty("dosel-fragments-outline", "line-width", [
         "case",
         ["boolean", ["get", "isPreviewJoined"], false],
-        3.2,
+        3.6,
         ["boolean", ["get", "isEndpoint"], false],
         3.2,
         ["boolean", ["get", "isLink"], false],
@@ -144,12 +154,21 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
     if (attribCtrlRef.current) {
       map.removeControl(attribCtrlRef.current);
     }
+    const isMobile = window.innerWidth <= 860;
     const nextAttrib = new maplibregl.AttributionControl({
-      compact: window.innerWidth <= 860,
+      compact: isMobile,
       customAttribution: "Capa DOSEL ficticia"
     });
     map.addControl(nextAttrib, "bottom-right");
     attribCtrlRef.current = nextAttrib;
+    if (isMobile) {
+      // Colapsar por defecto la atribución compacta (i) para que nunca tape el zoom ni la brújula en 390 px
+      window.requestAnimationFrame(() => {
+        const el = containerRef.current?.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
+        el?.classList.remove("maplibregl-compact-show");
+        el?.removeAttribute("open");
+      });
+    }
   };
 
   const syncMapSources = () => {
@@ -174,7 +193,9 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
       if (!entry) continue;
       const st = d.statuses[id].state;
       const selected = d.selection.includes(id);
-      const previewed = Boolean(preview?.includes(id) && !selected);
+      const hasPreview = Boolean(preview && preview.length > 0);
+      const previewed = hasPreview && Boolean(preview?.includes(id)) && !selected;
+      const replaced = hasPreview && selected && !preview?.includes(id);
       const focused = (d.role === "field" ? u.fieldForm.site : u.focusBridge) === id;
       const hovered = u.hoverBridge === id;
       const moving = u.movingBridge === id;
@@ -185,6 +206,7 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
         "map-pill",
         selected ? "is-selected" : "is-candidate",
         previewed ? "is-preview" : "",
+        replaced ? "is-replaced" : "",
         st === "excluded" ? "is-excluded" : "",
         st === "inconclusive" ? "is-pending" : "",
         focused ? "is-focus" : "",
@@ -195,23 +217,28 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
         .join(" ");
 
       const verb = d.role === "field" ? "Revisar en campo" : selected ? "Quitar" : "Elegir";
+      const previewNote = previewed ? ", puente nuevo en la mejor opción" : replaced ? ", puente que se sustituye" : "";
       entry.btn.setAttribute(
         "aria-label",
         `${verb} ${BRIDGE_LABELS[id].name} (${id}), une ${bridge.nodes[0]} y ${bridge.nodes[1]}, ${
           selected ? "puente elegido" : "disponible"
-        }, ${SITE_STATE_SHORT[st]}`
+        }, ${SITE_STATE_SHORT[st]}${previewNote}`
       );
       entry.btn.setAttribute("aria-pressed", String(d.role === "field" ? focused : selected));
       entry.xMark.hidden = st !== "excluded";
 
-      if (pv) {
+      if (previewed) {
+        entry.badge.hidden = false;
+        entry.badge.textContent = "Nuevo puente";
+        entry.badge.className = "map-pill-badge is-up";
+      } else if (replaced) {
+        entry.badge.hidden = false;
+        entry.badge.textContent = "Se sustituye";
+        entry.badge.className = "map-pill-badge is-replaced";
+      } else if (pv) {
         entry.badge.hidden = false;
         entry.badge.textContent = pv.text;
         entry.badge.className = `map-pill-badge${pv.delta > 0 ? " is-up" : ""}`;
-      } else if (previewed) {
-        entry.badge.hidden = false;
-        entry.badge.textContent = "Sugerido";
-        entry.badge.className = "map-pill-badge is-up";
       } else {
         entry.badge.hidden = true;
       }
@@ -333,7 +360,7 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
             }
           });
 
-          // Puentes: trazo de alto contraste (ámbar sobre azul tinta cuando elegido)
+          // Puentes: trazo de alto contraste (ámbar elegido, destacado si es nuevo, atenuado discontinuo si se sustituye)
           map.addLayer({
             id: "dosel-bridges-casing",
             type: "line",
@@ -344,6 +371,8 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
                 "case",
                 ["all", ["boolean", ["get", "selected"], false], ["==", ["get", "fieldState"], "excluded"]],
                 "#b8442a",
+                ["boolean", ["get", "replaced"], false],
+                "rgba(246,248,247,0.92)",
                 ["boolean", ["get", "previewed"], false],
                 "#0d2233",
                 ["boolean", ["get", "selected"], false],
@@ -352,10 +381,12 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
               ],
               "line-width": [
                 "case",
+                ["boolean", ["get", "previewed"], false],
+                9,
+                ["boolean", ["get", "replaced"], false],
+                6,
                 ["boolean", ["get", "selected"], false],
                 8,
-                ["boolean", ["get", "previewed"], false],
-                7.5,
                 5
               ]
             }
@@ -371,23 +402,31 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
                 "case",
                 ["==", ["get", "fieldState"], "excluded"],
                 "#b8442a",
+                ["boolean", ["get", "replaced"], false],
+                "#9a5c3c",
+                ["boolean", ["get", "previewed"], false],
+                "#fbbf24",
                 ["boolean", ["get", "selected"], false],
                 "#f59e0b",
-                ["boolean", ["get", "previewed"], false],
-                "#fcd34d",
                 "#1d3b52"
               ],
               "line-width": [
                 "case",
+                ["boolean", ["get", "previewed"], false],
+                4.4,
+                ["boolean", ["get", "replaced"], false],
+                2.5,
                 ["boolean", ["get", "selected"], false],
                 3.8,
-                ["boolean", ["get", "previewed"], false],
-                3.4,
                 2.1
               ],
               "line-dasharray": [
                 "case",
+                ["boolean", ["get", "replaced"], false],
+                ["literal", [1.6, 2.2]],
                 ["boolean", ["get", "selected"], false],
+                ["literal", [1, 0]],
+                ["boolean", ["get", "previewed"], false],
                 ["literal", [1, 0]],
                 ["literal", [2.2, 2]]
               ]

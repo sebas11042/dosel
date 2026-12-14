@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Eye, Sparkles } from "lu
 import { motion } from "motion/react";
 import { useState } from "react";
 import { explainEvaluation } from "../domain/connectivity";
-import { SCENARIO } from "../domain/scenario";
+import { BRIDGE_LABELS, FRAGMENT_LABELS, SCENARIO } from "../domain/scenario";
 import { pairHumanLabel, sameSiteSet, type DoselStore } from "../state/useDoselStore";
 import { CombinationsList } from "./CombinationsList";
 
@@ -19,17 +19,22 @@ export function ComparePanel({ store }: ComparePanelProps) {
   const curSameAsBest = Boolean(best && sameSiteSet(best.sites, derived.selection));
   const validCount = derived.combos.filter((c) => c.valid).length;
 
-  // Si el usuario ya tiene la mejor opción elegida, mostrar el contraste contra el plan inicial (59 ha)
-  const leftLabel = curSameAsBest ? "Plan inicial" : "Tu plan actual";
+  const leftTitle = curSameAsBest ? "Plan inicial" : "Tu plan";
   const leftSites = curSameAsBest ? SCENARIO.initial : derived.selection;
   const leftHa = curSameAsBest ? derived.initialEvaluation.largest.ha : curHa;
 
-  const rightLabel = ui.hypoOpen && derived.excluded.length > 0 ? "Mejor si se reabre" : "Mejor opción disponible";
+  const rightTitle = ui.hypoOpen && derived.excluded.length > 0 ? "Si se reabre" : "Mejor opción";
   const rightHa = best?.ha ?? 0;
   const gain = best ? rightHa - leftHa : 0;
 
   const bestExplain = best ? explainEvaluation(SCENARIO, best.result) : null;
   const previewActive = Boolean(best && ui.previewSites && sameSiteSet(ui.previewSites, best.sites));
+
+  const replacedSites = best ? derived.selection.filter((s) => !best.sites.includes(s)) : [];
+  const addedSites = best ? best.sites.filter((s) => !derived.selection.includes(s)) : [];
+  const addedForests = best
+    ? best.result.largest.nodes.filter((n) => !derived.evaluation.largest.nodes.includes(n))
+    : [];
 
   return (
     <motion.div
@@ -53,16 +58,18 @@ export function ComparePanel({ store }: ComparePanelProps) {
         <h2>Comparar opciones</h2>
         <p className="sub">
           {best
-            ? `Entre ${validCount} combinaciones disponibles con dos puentes, la mayor conecta ${best.ha} hectáreas.`
+            ? `Con los mismos dos puentes puedes pasar de ${leftHa} a ${best.ha} hectáreas.`
             : "No hay suficientes lugares disponibles para formar un par de dos puentes."}
         </p>
       </div>
 
       {best ? (
-        <section className="head-to-head" aria-label="Comparación entre tu plan y la mejor opción disponible">
+        <section className="head-to-head" aria-label="Comparación entre tu plan y la mejor opción">
           <div className="h2h-cards">
             <div className="h2h-card">
-              <span className="h2h-kicker">{leftLabel}</span>
+              <span className="h2h-kicker">
+                {leftTitle} · {leftHa} ha
+              </span>
               <p className="h2h-num num">
                 {leftHa}
                 <span>ha</span>
@@ -81,7 +88,7 @@ export function ComparePanel({ store }: ComparePanelProps) {
             <div className="h2h-card is-best">
               <span className="h2h-kicker">
                 <Sparkles size={12} aria-hidden="true" />
-                {rightLabel}
+                {rightTitle} · {rightHa} ha
               </span>
               <p className="h2h-num num">
                 {rightHa}
@@ -103,8 +110,27 @@ export function ComparePanel({ store }: ComparePanelProps) {
           {bestExplain && (
             <p className="h2h-why">
               {bestExplain.linkNote ?? bestExplain.plainHeadline}
-              {gain > 0 && ` Así pasas de ${leftHa} a ${rightHa} hectáreas con los mismos dos puentes.`}
             </p>
+          )}
+
+          {previewActive && (replacedSites.length > 0 || addedSites.length > 0) && (
+            <div className="diff-pills" role="status">
+              {replacedSites.map((s) => (
+                <span key={s} className="dpill out">
+                  Se sustituye: {BRIDGE_LABELS[s].name}
+                </span>
+              ))}
+              {addedSites.map((s) => (
+                <span key={s} className="dpill in">
+                  Puente nuevo: {BRIDGE_LABELS[s].name}
+                </span>
+              ))}
+              {addedForests.map((f) => (
+                <span key={f} className="dpill forest">
+                  Se incorpora: {FRAGMENT_LABELS[f].name} ({SCENARIO.patchesHa[f]} ha)
+                </span>
+              ))}
+            </div>
           )}
 
           <div className="h2h-actions">
@@ -117,7 +143,7 @@ export function ComparePanel({ store }: ComparePanelProps) {
                   onClick={() => actions.setPreviewSites(previewActive ? null : best.sites)}
                 >
                   <Eye size={14} aria-hidden="true" />
-                  {previewActive ? "Ocultar ruta sugerida" : "Ver cambio en el mapa"}
+                  {previewActive ? "Ocultar cambio en el mapa" : "Ver el cambio en el mapa"}
                 </button>
                 <button
                   type="button"
@@ -147,7 +173,7 @@ export function ComparePanel({ store }: ComparePanelProps) {
         </section>
       )}
 
-      {/* Sección secundaria: todas las 10 combinaciones y prueba de reapertura */}
+      {/* Nivel secundario: las 10 combinaciones completas con códigos P01–P05 */}
       <div className="accordion-box">
         <button
           type="button"
