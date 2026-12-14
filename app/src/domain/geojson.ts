@@ -18,20 +18,20 @@ export const SCHEMATIC_BOUNDS = { width: 100, height: 72 } as const;
 
 export const SCHEMATIC_FRAGMENTS: Readonly<Record<FragmentId, { readonly points: readonly XY[]; readonly label: XY }>> = {
   A: {
-    points: [[6, 9], [19, 4], [34, 6], [41, 13], [42, 22], [39, 32], [34, 42], [22, 45], [10, 41], [4, 30], [3, 18]],
-    label: [22, 24]
+    points: [[4.5, 9], [17.5, 4], [32.5, 6], [39.5, 13], [40.5, 22], [37.5, 32], [32.5, 42], [20.5, 45], [8.5, 41], [2.5, 30], [1.5, 18]],
+    label: [21, 24]
   },
   B: {
-    points: [[48.5, 13.5], [56.2, 12.5], [60.6, 17], [60.5, 24.5], [56, 28.6], [49.5, 27.6], [47.6, 21]],
-    label: [54.2, 20.6]
+    points: [[48.5, 13.5], [56.2, 12.5], [60.8, 17], [60.6, 25.5], [56, 29.8], [49.4, 28.8], [47.4, 21.5]],
+    label: [54.2, 24.4]
   },
   C: {
-    points: [[68, 7], [82, 5], [95, 9], [98, 22], [95, 35], [86, 44], [72, 46], [66, 40], [66, 28], [67, 16]],
-    label: [82, 25]
+    points: [[69.5, 7], [83.5, 5], [96.5, 9], [99.5, 22], [96.5, 35], [87.5, 44], [73.5, 46], [67.5, 40], [67.5, 28], [68.5, 16]],
+    label: [83.5, 25]
   },
   D: {
-    points: [[11, 54], [22, 53], [33, 55], [38, 60], [34, 66], [22, 67], [13, 65], [10, 60]],
-    label: [23, 60]
+    points: [[10, 54], [21, 53], [32, 55], [37, 60], [33, 66], [21, 67], [12, 65], [9, 60]],
+    label: [22, 60]
   },
   E: {
     points: [[51, 56], [58, 54], [63, 57], [63, 63], [58, 67], [52, 66], [49, 61]],
@@ -40,11 +40,11 @@ export const SCHEMATIC_FRAGMENTS: Readonly<Record<FragmentId, { readonly points:
 };
 
 export const SCHEMATIC_ANCHORS: Readonly<Record<BridgeId, readonly [XY, XY]>> = {
-  P01: [[40.2, 20], [49.0, 20.4]],
-  P02: [[59.2, 20], [67.4, 20.8]],
-  P03: [[22, 43.4], [22.5, 54.4]],
-  P04: [[36.8, 60], [50.4, 61]],
-  P05: [[70, 42.4], [60.6, 56.8]]
+  P01: [[38.8, 17.6], [48.8, 17.8]],
+  P02: [[59.4, 17.8], [68.8, 18.2]],
+  P03: [[21, 43.4], [21.5, 54.4]],
+  P04: [[35.8, 60], [50.4, 61]],
+  P05: [[71.4, 42.4], [60.6, 56.8]]
 };
 
 export const SCHEMATIC_ROADS: readonly { readonly id: string; readonly label: string; readonly points: readonly XY[] }[] = [
@@ -200,8 +200,10 @@ export function buildFragmentLabelsGeoJSON(
       const ha = SCENARIO.patchesHa[id];
       const meta = FRAGMENT_LABELS[id];
       const title = isLink
-        ? `${meta.short} · ${ha} ha\nune ambos`
-        : `${meta.name}\n${ha} ha`;
+        ? `${ha} ha\nune ambos`
+        : id === "B"
+          ? `Pequeño\n${ha} ha`
+          : `${meta.name}\n${ha} ha`;
       return {
         type: "Feature",
         geometry: {

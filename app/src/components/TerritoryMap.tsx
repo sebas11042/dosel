@@ -10,7 +10,6 @@ import {
   COSTA_RICA_VIEW
 } from "../domain/geojson";
 import {
-  attributionForMode,
   AWS_TERRARIUM_DEM_SOURCE,
   type BasemapMode,
   EOX_SENTINEL2_SOURCE,
@@ -141,13 +140,13 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
       map.setPaintProperty("dosel-fragment-labels", "text-halo-width", isSat ? 2.1 : 1.5);
     }
 
-    // Actualizar atribución según el proveedor activo
+    // Atribución única: MapLibre añade automáticamente la de cada fuente activa (OpenFreeMap, AWS DEM, EOX Sentinel-2)
     if (attribCtrlRef.current) {
       map.removeControl(attribCtrlRef.current);
     }
     const nextAttrib = new maplibregl.AttributionControl({
       compact: false,
-      customAttribution: attributionForMode(mode)
+      customAttribution: "Capa DOSEL ficticia"
     });
     map.addControl(nextAttrib, "bottom-right");
     attribCtrlRef.current = nextAttrib;

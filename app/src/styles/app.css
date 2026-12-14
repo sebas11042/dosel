@@ -430,7 +430,7 @@ code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--
 .place-name b { font-size: 13px; font-weight: 600; color: var(--ink-900); }
 .place-btn.is-excluded .place-name b { color: var(--warn); text-decoration: line-through; }
 .place-code { font-family: var(--mono); font-size: 10.5px; color: var(--mist-400); }
-.place-copy small { font-size: 11.5px; color: var(--mist-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.place-copy small { font-size: 11.5px; color: var(--mist-500); line-height: 1.3; }
 
 .place-end { flex: none; }
 .state-pill {
@@ -750,7 +750,7 @@ button.version:hover { border-color: var(--fern-400); background: var(--fern-50)
 .feed-meta { font-size: 11px; color: var(--mist-500); margin-top: 2px; }
 
 /* ---------- avisos toast ---------- */
-.toasts { position: fixed; z-index: 55; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100vw - 24px); }
+.toasts { position: fixed; z-index: 55; left: calc((100vw - 400px) / 2); bottom: 52px; transform: translateX(-50%); max-width: calc(100vw - 24px); }
 .toast {
   display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 14px;
   border-radius: var(--r); background: var(--ink-900); color: #fff;
@@ -837,6 +837,6 @@ button.version:hover { border-color: var(--fern-400); background: var(--fern-50)
   }
   .confirm-actions { flex-direction: column-reverse; }
   .confirm-actions .btn { height: 44px; width: 100%; }
-  .toasts { width: calc(100vw - 24px); bottom: 12px; }
+  .toasts { left: 50%; width: calc(100vw - 24px); bottom: 12px; }
   .toast { justify-content: space-between; }
 }
