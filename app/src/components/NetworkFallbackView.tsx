@@ -1,3 +1,4 @@
+import { evaluateSelection } from "../domain/connectivity";
 import {
   SCHEMATIC_ANCHORS,
   SCHEMATIC_BOUNDS,
@@ -5,7 +6,7 @@ import {
   SCHEMATIC_ROADS,
   smoothSchematicPath
 } from "../domain/geojson";
-import { BRIDGE_IDS, BRIDGE_MAP, FRAGMENT_IDS, SCENARIO, SITE_STATE_SHORT } from "../domain/scenario";
+import { BRIDGE_IDS, BRIDGE_LABELS, BRIDGE_MAP, FRAGMENT_IDS, FRAGMENT_LABELS, SCENARIO, SITE_STATE_SHORT } from "../domain/scenario";
 import type { BridgeId, FragmentId } from "../domain/types";
 import type { DoselStore } from "../state/useDoselStore";
 
@@ -17,12 +18,15 @@ interface NetworkFallbackViewProps {
 export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallbackViewProps) {
   const { derived, ui, actions } = store;
   const mini = Boolean(compactFocusBridge);
-  const activeBridge = compactFocusBridge ?? ui.hoverBridge ?? ui.focusBridge;
+  const activeBridge = compactFocusBridge ?? ui.hoverBridge ?? (derived.role === "field" ? ui.fieldForm.site : ui.focusBridge);
   const endpoints = new Set<FragmentId>(activeBridge ? BRIDGE_MAP[activeBridge].nodes : []);
   const links = new Set<FragmentId>(derived.evaluation.largest.nodes.length > 2 ? derived.evaluation.largest.links : []);
+  const previewEval = ui.previewSites ? evaluateSelection(SCENARIO, ui.previewSites) : null;
+  const previewJoined = new Set<FragmentId>(
+    previewEval ? previewEval.largest.nodes.filter((n) => !derived.evaluation.largest.nodes.includes(n)) : []
+  );
   const ha = SCENARIO.patchesHa;
 
-  // Escala del SVG: 8 px por unidad esquemática (800 x 576)
   const S = 8;
   const sx = (x: number) => x * S;
   const sy = (y: number) => y * S;
@@ -48,11 +52,10 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
       role="group"
       aria-label={
         compactFocusBridge
-          ? `Esquema ilustrativo de ${compactFocusBridge} entre ${BRIDGE_MAP[compactFocusBridge].nodes[0]} y ${BRIDGE_MAP[compactFocusBridge].nodes[1]}`
-          : "Vista de red esquemática: cinco fragmentos ficticios y cinco sitios candidatos a puente. Cada sitio es un botón interactivo."
+          ? `Esquema del lugar ${BRIDGE_LABELS[compactFocusBridge].name} (${compactFocusBridge})`
+          : "Esquema interactivo de cinco zonas de bosque y cinco lugares para puentes arbóreos."
       }
     >
-      {/* Retícula técnica */}
       <g className="sch-grid" aria-hidden="true">
         {Array.from({ length: 11 }, (_, i) => (
           <line key={`vx-${i}`} x1={i * 10 * S} y1={0} x2={i * 10 * S} y2={SCHEMATIC_BOUNDS.height * S} />
@@ -62,7 +65,6 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
         ))}
       </g>
 
-      {/* Caminos ilustrativos */}
       <g className="sch-roads" aria-hidden="true">
         {SCHEMATIC_ROADS.map((road) => {
           const d = "M" + road.points.map(([x, y]) => `${sx(x)} ${sy(y)}`).join("L");
@@ -75,7 +77,6 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
         })}
       </g>
 
-      {/* Fragmentos */}
       <g className="sch-frags">
         {FRAGMENT_IDS.map((id) => {
           const compIdx = derived.evaluation.componentOf[id];
@@ -83,17 +84,20 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
           const state = compIdx === 0 ? "block" : comp && comp.nodes.length > 1 ? "group" : "iso";
           const isLink = links.has(id);
           const isEndpoint = endpoints.has(id);
+          const isPreview = previewJoined.has(id);
           const isDim = mini && !isEndpoint;
           const frag = SCHEMATIC_FRAGMENTS[id];
           const scaledPts = frag.points.map(([x, y]) => [sx(x), sy(y)] as const);
           const pathD = smoothSchematicPath(scaledPts);
           const [lx, ly] = frag.label;
+          const meta = FRAGMENT_LABELS[id];
 
           const cls = [
             "sch-frag",
             `is-${state}`,
             isLink ? "is-link" : "",
             isEndpoint ? "is-endpoint" : "",
+            isPreview ? "is-preview" : "",
             isDim ? "is-dim" : ""
           ]
             .filter(Boolean)
@@ -105,16 +109,16 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
               <path d={pathD} className="sch-frag-fill" />
               <path d={pathD} className="sch-frag-ring" />
               <text x={sx(lx)} y={sy(ly) - 6} textAnchor="middle" className="sch-letter">
-                {id}
+                {ha[id] >= 10 ? meta.name : meta.short}
               </text>
               <text x={sx(lx)} y={sy(ly) + 12} textAnchor="middle" className="sch-ha">
                 {ha[id]} ha
               </text>
               {isLink && (
                 <g transform={`translate(${sx(lx)} ${sy(ly) + 27})`} className="sch-link-tag">
-                  <rect x={-26} y={-10} width={52} height={16} rx={3} />
+                  <rect x={-32} y={-10} width={64} height={16} rx={3} />
                   <text y={1.5} textAnchor="middle">
-                    enlace
+                    une ambos
                   </text>
                 </g>
               )}
@@ -123,10 +127,8 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
         })}
       </g>
 
-      {/* Puentes */}
       <g className="sch-bridges">
         {BRIDGE_IDS.map((id) => {
-          const bridge = BRIDGE_MAP[id];
           const [p1, p2] = SCHEMATIC_ANCHORS[id];
           const x1 = sx(p1[0]);
           const y1 = sy(p1[1]);
@@ -140,6 +142,7 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
 
           const st = derived.statuses[id].state;
           const selected = derived.selection.includes(id);
+          const previewed = Boolean(ui.previewSites?.includes(id) && !selected);
           const focused = (compactFocusBridge ?? ui.focusBridge) === id;
           const hovered = ui.hoverBridge === id;
           const moving = ui.movingBridge === id;
@@ -149,6 +152,7 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
           const cls = [
             "sch-bridge",
             selected ? "is-selected" : "is-candidate",
+            previewed ? "is-preview" : "",
             st === "excluded" ? "is-excluded" : "",
             st === "inconclusive" ? "is-pending" : "",
             focused ? "is-focus" : "",
@@ -159,8 +163,8 @@ export function NetworkFallbackView({ store, compactFocusBridge }: NetworkFallba
             .filter(Boolean)
             .join(" ");
 
-          const verb = derived.role === "field" ? "Inspeccionar" : selected ? "Quitar" : "Elegir";
-          const label = `${verb} ${id}, une ${bridge.nodes[0]} y ${bridge.nodes[1]}, ${selected ? "seleccionado" : "candidato"}, ${SITE_STATE_SHORT[st]}`;
+          const verb = derived.role === "field" ? "Revisar" : selected ? "Quitar" : "Elegir";
+          const label = `${verb} ${BRIDGE_LABELS[id].name} (${id}), ${selected ? "puente elegido" : "disponible"}, ${SITE_STATE_SHORT[st]}`;
 
           return (
             <g
