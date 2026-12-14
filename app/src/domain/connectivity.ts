@@ -1,3 +1,4 @@
+import { BRIDGE_LABELS, FRAGMENT_LABELS } from "./scenario";
 import type {
   BridgeId,
   BridgeSpec,
@@ -220,6 +221,7 @@ export interface ExplanationParts {
   readonly summary: string;
   readonly linkNote: string | null;
   readonly sideNotes: readonly string[];
+  readonly plainHeadline: string;
 }
 
 export function explainEvaluation(scenario: ScenarioSpec, ev: EvaluationResult): ExplanationParts {
@@ -228,20 +230,25 @@ export function explainEvaluation(scenario: ScenarioSpec, ev: EvaluationResult):
   const largest = ev.largest;
 
   if (ev.sites.length === 0) {
+    const first = largest.nodes[0]!;
     return {
-      summary: `Sin puentes seleccionados, cada fragmento queda aislado. El mayor es ${largest.nodes[0]} con ${largest.ha} ha.`,
+      summary: `Sin puentes elegidos, cada zona de bosque queda aislada. La mayor es ${FRAGMENT_LABELS[first].name} con ${largest.ha} ha.`,
       linkNote: null,
-      sideNotes: []
+      sideNotes: [],
+      plainHeadline: "Elige dos lugares en el mapa para conectar zonas de bosque."
     };
   }
 
   let summary: string;
   if (largest.bridges.length > 0) {
-    const joined = largest.bridges.map((id) => `${id} une ${bm[id].nodes[0]} y ${bm[id].nodes[1]}`).join(", ");
-    const sumExpr = largest.order.map((n) => ha[n]).join(" + ");
-    summary = `${joined}. Bloque ${largest.order.join(" + ")}: ${sumExpr} = ${largest.ha} ha.`;
+    const joined = largest.bridges
+      .map((id) => `${BRIDGE_LABELS[id].name} (${id})`)
+      .join(" y ");
+    const zoneNames = largest.order.map((n) => `${FRAGMENT_LABELS[n].name} (${ha[n]} ha)`).join(" + ");
+    summary = `${joined} unen ${zoneNames} para sumar ${largest.ha} ha continuas.`;
   } else {
-    summary = `Ningún puente toca el fragmento mayor: ${largest.nodes[0]} permanece aislado con ${largest.ha} ha.`;
+    const first = largest.nodes[0]!;
+    summary = `Ningún puente elegido toca el bosque mayor: ${FRAGMENT_LABELS[first].name} permanece aislado con ${largest.ha} ha.`;
   }
 
   let linkNote: string | null = null;
@@ -254,9 +261,9 @@ export function explainEvaluation(scenario: ScenarioSpec, ev: EvaluationResult):
     const second = neighbors[1];
     if (first && second) {
       if (ha[linkId] < Math.min(ha[first], ha[second])) {
-        linkNote = `Aunque ${linkId} solo aporta ${ha[linkId]} ha, actúa como enlace entre los dos bosques mayores (${first} de ${ha[first]} ha y ${second} de ${ha[second]} ha): sin ${linkId} no habría conexión entre ambos.`;
+        linkNote = `El ${FRAGMENT_LABELS[linkId].name.toLowerCase()} (${ha[linkId]} ha) permite unir los dos bosques grandes (${FRAGMENT_LABELS[first].name} de ${ha[first]} ha y ${FRAGMENT_LABELS[second].name} de ${ha[second]} ha).`;
       } else {
-        linkNote = `${linkId} (${ha[linkId]} ha) es el extremo común de ambos puentes en este bloque.`;
+        linkNote = `${FRAGMENT_LABELS[linkId].name} (${ha[linkId]} ha) actúa como punto de unión para los dos puentes.`;
       }
     }
   }
@@ -266,9 +273,16 @@ export function explainEvaluation(scenario: ScenarioSpec, ev: EvaluationResult):
     .map((id) => {
       const comp = ev.components.find((c) => c.bridges.includes(id));
       if (!comp) return "";
-      return `${id} une ${comp.order.join(" + ")} (${comp.ha} ha) en un grupo separado: no amplía el bloque mayor.`;
+      const names = comp.order.map((n) => FRAGMENT_LABELS[n].name).join(" y ");
+      return `${BRIDGE_LABELS[id].name} (${id}) une ${names} (${comp.ha} ha) en un grupo separado, sin ampliar el bosque mayor.`;
     })
     .filter(Boolean);
 
-  return { summary, linkNote, sideNotes };
+  const plainHeadline =
+    linkNote ??
+    (largest.nodes.length > 1
+      ? `Une ${largest.order.map((n) => FRAGMENT_LABELS[n].name).join(", ")} en un solo bosque de ${largest.ha} ha.`
+      : `${FRAGMENT_LABELS[largest.nodes[0]!].name} sigue separado con ${largest.ha} ha.`);
+
+  return { summary, linkNote, sideNotes, plainHeadline };
 }

@@ -55,11 +55,31 @@ export const BRIDGE_MAP = Object.fromEntries(
 
 export const ORG_META = {
   name: "Red Dosel Sur",
-  orgTag: "organización ficticia",
-  project: "Pacífico Sur 01",
-  projectTag: "escenario sintético",
-  region: "Pacífico Sur de Costa Rica (Península de Osa · contexto ilustrativo)"
+  orgTag: "equipo de demostración",
+  project: "Pacífico Sur · Osa",
+  projectTag: "Escenario de demostración",
+  region: "Pacífico Sur de Costa Rica (Península de Osa)"
 } as const;
+
+export const FRAGMENT_LABELS: Readonly<
+  Record<FragmentId, { readonly name: string; readonly short: string; readonly sizeHint: string }>
+> = {
+  A: { name: "Bosque Oeste", short: "Oeste", sizeHint: "bosque grande" },
+  B: { name: "Bosque pequeño", short: "Centro", sizeHint: "bosque pequeño" },
+  C: { name: "Bosque Este", short: "Este", sizeHint: "bosque grande" },
+  D: { name: "Bosque Sur", short: "Sur", sizeHint: "zona mediana" },
+  E: { name: "Bosque Sureste", short: "Sureste", sizeHint: "zona pequeña" }
+};
+
+export const BRIDGE_LABELS: Readonly<
+  Record<BridgeId, { readonly name: string; readonly short: string; readonly corridor: string }>
+> = {
+  P01: { name: "Cruce Oeste – Centro", short: "Oeste–Centro", corridor: "Une Bosque Oeste y Bosque pequeño" },
+  P02: { name: "Cruce Centro – Este", short: "Centro–Este", corridor: "Une Bosque pequeño y Bosque Este" },
+  P03: { name: "Cruce Oeste – Sur", short: "Oeste–Sur", corridor: "Une Bosque Oeste y Bosque Sur" },
+  P04: { name: "Cruce Sur – Sureste", short: "Sur–Sureste", corridor: "Une Bosque Sur y Bosque Sureste" },
+  P05: { name: "Cruce Este – Sureste", short: "Este–Sureste", corridor: "Une Bosque Este y Bosque Sureste" }
+};
 
 export const PROFILES: Readonly<Record<ProfileId, ProfileSpec>> = {
   ana: {
@@ -99,17 +119,17 @@ export const INSPECTION_REASONS: readonly string[] = [
 ];
 
 export const SITE_STATE_SHORT: Readonly<Record<SiteInspectionState, string>> = {
-  none: "Sin inspección",
-  viable: "Viable",
-  inconclusive: "Inconclusa",
-  excluded: "Inviable"
+  none: "Disponible",
+  viable: "Confirmado",
+  inconclusive: "Por confirmar",
+  excluded: "No disponible"
 };
 
 export const SITE_STATE_LONG: Readonly<Record<SiteInspectionState, string>> = {
-  none: "Sin inspección",
-  viable: "Viable según inspección",
-  inconclusive: "Inspección inconclusa · evidencia pendiente",
-  excluded: "Inviable · excluido de las combinaciones"
+  none: "Disponible · sin revisión de campo",
+  viable: "Confirmado en campo · se puede usar",
+  inconclusive: "Revisión incompleta · evidencia pendiente",
+  excluded: "No se puede usar por ahora"
 };
 
 export function createPristineStatuses(): Record<BridgeId, SiteStatus> {

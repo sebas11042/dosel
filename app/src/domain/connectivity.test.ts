@@ -45,7 +45,7 @@ describe("Motor puro de conectividad DOSEL", () => {
     expect(all[0]?.result.largest.links).toEqual(["B"]);
 
     const explanation = explainEvaluation(SCENARIO, all[0]!.result);
-    expect(explanation.linkNote).toContain("B");
+    expect(explanation.linkNote).toContain("bosque pequeño");
     expect(explanation.linkNote).toContain("6 ha");
     expect(explanation.linkNote).toContain("42 ha");
     expect(explanation.linkNote).toContain("36 ha");
