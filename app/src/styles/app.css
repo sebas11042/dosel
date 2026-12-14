@@ -798,29 +798,30 @@ button.version:hover { border-color: var(--fern-400); background: var(--fern-50)
     height: auto; min-height: calc(100dvh - var(--top-h));
     overflow: visible;
   }
-  .map-stage { height: 46dvh; min-height: 290px; max-height: 400px; flex: none; }
-  body[data-role="field"] .map-stage { height: 34dvh; min-height: 230px; max-height: 300px; }
+  .map-stage { height: 44dvh; min-height: 290px; max-height: 380px; flex: none; }
+  body[data-role="field"] .map-stage { height: 32dvh; min-height: 230px; max-height: 280px; }
 
   .viewer-tools { top: 8px; left: 8px; gap: 6px; }
   .seg button { padding: 5px 8px; font-size: 11.5px; }
   .viewer-legend { padding: 6px 10px; gap: 4px 10px; font-size: 10.5px; }
-  .legend-meta { display: none; }
+  .viewer-legend .legend-meta { display: none; }
+  body[data-role="field"] .viewer-legend { display: none; }
 
   .panel {
     position: relative; z-index: 10;
     border-left: 0; border-top: 1px solid var(--mist-200);
-    border-radius: 16px 16px 0 0;
-    margin-top: -12px;
-    box-shadow: 0 -6px 20px rgba(8, 22, 34, .1);
+    border-radius: 0;
+    margin-top: 0;
+    box-shadow: 0 -4px 14px rgba(8, 22, 34, .06);
     overflow: visible;
   }
   .sheet-handle {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     width: 100%; padding: 10px 16px; border: 0; border-bottom: var(--line);
-    background: var(--mist-0); border-radius: 16px 16px 0 0; color: var(--mist-600);
+    background: var(--mist-25); color: var(--mist-600);
   }
-  .sheet-grip { position: absolute; top: 5px; left: 50%; transform: translateX(-50%); width: 34px; height: 4px; border-radius: 999px; background: var(--mist-200); }
-  .sheet-summary { font-size: 12.5px; color: var(--mist-700); padding-top: 4px; }
+  .sheet-grip { display: none; }
+  .sheet-summary { font-size: 12.5px; color: var(--mist-700); }
   .sheet-summary b { color: var(--ink-900); }
 
   .hero-question, .connected-card, .places-sec, .panel-footer, .field-head, .tabs, .inspect-form {

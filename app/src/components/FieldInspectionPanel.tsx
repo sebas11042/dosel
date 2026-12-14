@@ -162,7 +162,7 @@ export function FieldInspectionPanel({ store }: FieldInspectionPanelProps) {
         {canUndo && last && last.type === "inspection" && (
           <div className="undo-box" role="status">
             <p>
-              Reportaste <b>{place.short}</b> a las {formatTime(last.at)}.
+              Reportaste <b>{place.short}</b> ({formatTime(last.at)})
             </p>
             <button type="button" className="btn sm" onClick={() => actions.undoInspection(last.id)}>
               <RotateCcw size={13} aria-hidden="true" />

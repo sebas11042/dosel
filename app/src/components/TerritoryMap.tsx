@@ -145,7 +145,7 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
       map.removeControl(attribCtrlRef.current);
     }
     const nextAttrib = new maplibregl.AttributionControl({
-      compact: false,
+      compact: window.innerWidth <= 860,
       customAttribution: "Capa DOSEL ficticia"
     });
     map.addControl(nextAttrib, "bottom-right");
@@ -493,6 +493,12 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
           layersReadyRef.current = true;
           applyLayerTheme(map, latestRef.current.ui.basemapMode);
           syncMapSources();
+          if (latestRef.current.derived.role === "field") {
+            map.jumpTo({
+              center: bridgeMidpointLngLat(latestRef.current.ui.fieldForm.site),
+              zoom: Math.max(map.getZoom(), 12.9)
+            });
+          }
           latestRef.current.actions.reportBasemapReady();
         });
       } catch (err) {
