@@ -1,7 +1,9 @@
-import { useEffect, useRef } from "react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Check, ChevronDown, HelpCircle, History, LogOut, RotateCcw, WifiOff } from "lucide-react";
 import { ORG_META, PROFILES } from "../domain/scenario";
 import type { ProfileId } from "../domain/types";
 import type { DoselStore } from "../state/useDoselStore";
+import { DoselBrand } from "./DoselBrand";
 
 interface TopBarProps {
   store: DoselStore;
@@ -10,142 +12,133 @@ interface TopBarProps {
 export function TopBar({ store }: TopBarProps) {
   const { snapshot, derived, ui, actions } = store;
   const user = derived.user;
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const menuHostRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!ui.menuOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (menuHostRef.current && !menuHostRef.current.contains(e.target as Node)) {
-        actions.setMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        actions.setMenuOpen(false);
-        btnRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [ui.menuOpen, actions]);
+  const unreadCount = derived.unseenEvents.length;
+  const hasReview = Boolean(derived.flaggedSaved);
 
   return (
     <header className="topbar" id="topbar">
-      <div className="brand">
-        <svg viewBox="0 0 28 18" aria-hidden="true">
-          <rect x="1" y="9" width="8" height="8" rx="1.5" />
-          <rect x="19" y="9" width="8" height="8" rx="1.5" />
-          <path d="M5 9 Q14 -1 23 9" fill="none" />
-        </svg>
-        <span>DOSEL</span>
+      <div className="topbar-left">
+        <DoselBrand tone="dark" />
+        <span className="topbar-sep" aria-hidden="true" />
+        <div className="project-id">
+          <span className="project-name">{ORG_META.project}</span>
+          <span className="demo-tag" title="Territorio, sitios y perfiles ficticios guardados localmente en este navegador">
+            {ORG_META.projectTag}
+          </span>
+          {derived.isGuest && <span className="demo-tag is-guest">Solo lectura</span>}
+        </div>
       </div>
 
-      <nav className="crumbs" aria-label="Contexto del proyecto">
-        <span className="crumb-org">
-          {ORG_META.name} <em>{ORG_META.orgTag}</em>
-        </span>
-        <span className="sep" aria-hidden="true">
-          /
-        </span>
-        <span className="crumb-project">{ORG_META.project}</span>
-        <span className="ver-chip" title="Versión de disponibilidad de sitios">
-          Disponibilidad <b>v{derived.version}</b>
-        </span>
-        {derived.isGuest && <span className="ver-chip is-guest">Copia aislada</span>}
-      </nav>
-
-      <span
-        className="synthetic"
-        title="Perfiles simulados y persistencia local en este navegador. Las hectáreas representan conectividad teórica del modelo."
-      >
-        Datos ficticios · persistencia local
-      </span>
-
-      {user && (
-        <div className="identity" ref={menuHostRef}>
+      <div className="topbar-right">
+        {!derived.isGuest && (
           <button
-            ref={btnRef}
             type="button"
-            className="id-btn"
-            aria-haspopup="true"
-            aria-expanded={ui.menuOpen}
-            aria-controls="idMenu"
-            onClick={() => actions.setMenuOpen(!ui.menuOpen)}
+            className={`top-action${hasReview || unreadCount > 0 ? " has-alert" : ""}`}
+            onClick={() => actions.setHistoryOpen(true)}
+            aria-label={
+              unreadCount > 0
+                ? `Historial (${unreadCount} cambios nuevos)`
+                : hasReview
+                  ? "Historial (propuesta requiere revisión)"
+                  : "Abrir historial y planes guardados"
+            }
           >
-            <span className={`avatar av-${user.id}`} aria-hidden="true">
-              {user.initials}
-            </span>
-            <span className="id-text">
-              <b>{user.name}</b>
-              <small>{user.roleLabel}</small>
-            </span>
-            <svg className="caret" viewBox="0 0 10 6" aria-hidden="true">
-              <path d="M1 1l4 4 4-4" />
-            </svg>
+            <History size={15} aria-hidden="true" />
+            <span className="top-action-label">Historial</span>
+            {(unreadCount > 0 || hasReview) && <span className="top-dot" aria-hidden="true" />}
           </button>
+        )}
 
-          {ui.menuOpen && (
-            <div className="id-menu" id="idMenu" role="menu">
-              <p className="menu-label">Cambiar perfil · demostración local</p>
-              {(Object.keys(PROFILES) as ProfileId[]).map((pid) => {
-                const p = PROFILES[pid];
-                const isCurrent = p.id === user.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={isCurrent}
-                    className={`menu-item${isCurrent ? " is-current" : ""}`}
-                    onClick={() => actions.login(p.id)}
-                  >
-                    <span className={`avatar av-${p.id}`} aria-hidden="true">
-                      {p.initials}
-                    </span>
-                    <span>
-                      <b>{p.name}</b>
-                      <small>
-                        {p.roleLabel} · {p.permissionsSummary}
-                      </small>
-                    </span>
-                  </button>
-                );
-              })}
+        <button
+          type="button"
+          className="top-action"
+          onClick={() => actions.setMethodologyOpen(true)}
+        >
+          <HelpCircle size={15} aria-hidden="true" />
+          <span className="top-action-label">Cómo se calcula</span>
+        </button>
 
-              <div className="menu-sep" />
-              <p className="menu-label">Pruebas de resiliencia</p>
+        {user && (
+          <DropdownMenu.Root open={ui.menuOpen} onOpenChange={actions.setMenuOpen}>
+            <DropdownMenu.Trigger asChild>
+              <button type="button" className="id-btn" aria-label={`Perfil activo: ${user.name}, ${user.roleLabel}`}>
+                <span className={`avatar av-${user.id}`} aria-hidden="true">
+                  {user.initials}
+                </span>
+                <span className="id-text">
+                  <b>{user.name}</b>
+                  <small>{user.roleLabel}</small>
+                </span>
+                <ChevronDown size={14} className="caret" aria-hidden="true" />
+              </button>
+            </DropdownMenu.Trigger>
 
-              <label className="menu-check">
-                <input type="checkbox" checked={snapshot.failNextSave} onChange={actions.toggleFailNextSave} />
-                Simular fallo de red en próximo guardado
-              </label>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="id-menu" align="end" sideOffset={8}>
+                <DropdownMenu.Label className="menu-label">Cambiar perfil (demostración local)</DropdownMenu.Label>
+                <DropdownMenu.RadioGroup value={user.id} onValueChange={(v) => actions.login(v as ProfileId)}>
+                  {(Object.keys(PROFILES) as ProfileId[]).map((pid) => {
+                    const p = PROFILES[pid];
+                    const current = p.id === user.id;
+                    return (
+                      <DropdownMenu.RadioItem
+                        key={p.id}
+                        value={p.id}
+                        className={`menu-item${current ? " is-current" : ""}`}
+                      >
+                        <span className={`avatar av-${p.id}`} aria-hidden="true">
+                          {p.initials}
+                        </span>
+                        <span className="menu-item-body">
+                          <b>{p.name}</b>
+                          <small>
+                            {p.roleLabel} · {p.permissionsSummary}
+                          </small>
+                        </span>
+                        {current && <Check size={14} className="menu-check-icon" aria-hidden="true" />}
+                      </DropdownMenu.RadioItem>
+                    );
+                  })}
+                </DropdownMenu.RadioGroup>
 
-              <label className="menu-check">
-                <input
-                  type="checkbox"
+                <DropdownMenu.Separator className="menu-sep" />
+                <DropdownMenu.Label className="menu-label">Pruebas de respaldo</DropdownMenu.Label>
+
+                <DropdownMenu.CheckboxItem
+                  className="menu-check-item"
                   checked={ui.simulateBasemapFailure}
-                  onChange={actions.toggleSimulateBasemapFailure}
-                />
-                Simular fallo de carga del mapa base
-              </label>
+                  onCheckedChange={actions.toggleSimulateBasemapFailure}
+                >
+                  <WifiOff size={14} aria-hidden="true" />
+                  <span>Simular fallo de carga del mapa</span>
+                  {ui.simulateBasemapFailure && <Check size={14} className="menu-check-icon" aria-hidden="true" />}
+                </DropdownMenu.CheckboxItem>
 
-              <div className="menu-sep" />
+                <DropdownMenu.CheckboxItem
+                  className="menu-check-item"
+                  checked={snapshot.failNextSave}
+                  onCheckedChange={actions.toggleFailNextSave}
+                >
+                  <WifiOff size={14} aria-hidden="true" />
+                  <span>Simular fallo al guardar plan</span>
+                  {snapshot.failNextSave && <Check size={14} className="menu-check-icon" aria-hidden="true" />}
+                </DropdownMenu.CheckboxItem>
 
-              <button type="button" className="menu-item plain" onClick={actions.resetDemo}>
-                Reiniciar escenario a v1
-              </button>
-              <button type="button" className="menu-item plain" onClick={actions.logout}>
-                Cerrar sesión simulada
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+                <DropdownMenu.Separator className="menu-sep" />
+
+                <DropdownMenu.Item className="menu-item plain" onSelect={actions.resetDemo}>
+                  <RotateCcw size={14} aria-hidden="true" />
+                  <span>Reiniciar escenario a 59 ha</span>
+                </DropdownMenu.Item>
+                <DropdownMenu.Item className="menu-item plain" onSelect={actions.logout}>
+                  <LogOut size={14} aria-hidden="true" />
+                  <span>Cambiar desde pantalla de acceso</span>
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        )}
+      </div>
     </header>
   );
 }
