@@ -1,16 +1,23 @@
+import { LocateFixed, Map as MapIcon, Mountain, Network, RotateCcw, Satellite } from "lucide-react";
 import maplibregl from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
-  BASEMAP_ATTRIBUTION,
   bridgeMidpointLngLat,
   buildBridgesGeoJSON,
   buildEndpointsGeoJSON,
   buildFragmentLabelsGeoJSON,
   buildFragmentsGeoJSON,
-  COSTA_RICA_VIEW,
-  OPENFREEMAP_POSITRON_STYLE
+  COSTA_RICA_VIEW
 } from "../domain/geojson";
-import { BRIDGE_IDS, BRIDGE_MAP, SITE_STATE_SHORT } from "../domain/scenario";
+import {
+  attributionForMode,
+  AWS_TERRARIUM_DEM_SOURCE,
+  type BasemapMode,
+  EOX_SENTINEL2_SOURCE,
+  MAP_CAMERA_PRESETS,
+  OPENFREEMAP_POSITRON_STYLE
+} from "../domain/mapSources";
+import { BRIDGE_IDS, BRIDGE_LABELS, BRIDGE_MAP, SITE_STATE_SHORT } from "../domain/scenario";
 import type { BridgeId } from "../domain/types";
 import type { DoselStore } from "../state/useDoselStore";
 import { NetworkFallbackView } from "./NetworkFallbackView";
@@ -19,6 +26,8 @@ interface TerritoryMapProps {
   store: DoselStore;
 }
 
+const DEM_SRC = "dosel-dem";
+const SAT_SRC = "dosel-satellite";
 const FRAG_SRC = "dosel-fragments";
 const LABEL_SRC = "dosel-fragment-labels";
 const BRIDGE_SRC = "dosel-bridges";
@@ -28,38 +37,145 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
   const { derived, ui, actions } = store;
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<Partial<Record<BridgeId, { marker: maplibregl.Marker; btn: HTMLButtonElement; badge: HTMLSpanElement; xMark: HTMLSpanElement }>>>({});
+  const attribCtrlRef = useRef<maplibregl.AttributionControl | null>(null);
+  const markersRef = useRef<
+    Partial<Record<BridgeId, { marker: maplibregl.Marker; btn: HTMLButtonElement; badge: HTMLSpanElement; xMark: HTMLSpanElement }>>
+  >({});
   const layersReadyRef = useRef(false);
-  const [pitchMode, setPitchMode] = useState<"relief" | "plan">("relief");
 
-  // Mantener referencias frescas para los listeners de MapLibre sin reinstanciar el mapa
   const latestRef = useRef({ derived, ui, actions });
   latestRef.current = { derived, ui, actions };
 
   const showNetwork = ui.mapDisplayMode === "network" || ui.basemapStatus === "error";
 
+  const applyLayerTheme = (map: maplibregl.Map, mode: BasemapMode) => {
+    if (!layersReadyRef.current) return;
+    const isSat = mode === "satellite";
+    const isTerrain = mode === "terrain";
+
+    if (map.getLayer("dosel-satellite-layer")) {
+      map.setLayoutProperty("dosel-satellite-layer", "visibility", isSat ? "visible" : "none");
+    }
+    if (map.getLayer("dosel-hillshade-layer")) {
+      map.setLayoutProperty("dosel-hillshade-layer", "visibility", isTerrain || isSat ? "visible" : "none");
+      map.setPaintProperty("dosel-hillshade-layer", "hillshade-exaggeration", isSat ? 0.32 : 0.62);
+    }
+
+    // Activar elevación real 3D en Terreno y relieve sutil en Satélite
+    try {
+      if (isTerrain) {
+        map.setTerrain({ source: DEM_SRC, exaggeration: 1.65 });
+      } else if (isSat) {
+        map.setTerrain({ source: DEM_SRC, exaggeration: 1.2 });
+      } else {
+        map.setTerrain(null);
+      }
+    } catch {
+      // Si el contexto WebGL no soporta setTerrain, conservar hillshade 2D limpio
+    }
+
+    // Contraste adaptado: verde helecho rico sobre mapa claro; velos nítidos de alto contraste sobre satélite
+    if (map.getLayer("dosel-fragments-fill")) {
+      map.setPaintProperty("dosel-fragments-fill", "fill-color", [
+        "case",
+        ["boolean", ["get", "isPreviewJoined"], false],
+        isSat ? "#fbbf24" : "#388664",
+        ["boolean", ["get", "isLink"], false],
+        isSat ? "#4ade80" : "#347d5d",
+        ["==", ["get", "roleState"], "block"],
+        isSat ? "#22c55e" : "#266047",
+        ["==", ["get", "roleState"], "group"],
+        isSat ? "#93c5fd" : "#5e8f81",
+        isSat ? "#e2e8f0" : "#b8cbc4"
+      ]);
+      map.setPaintProperty("dosel-fragments-fill", "fill-opacity", [
+        "case",
+        ["boolean", ["get", "isPreviewJoined"], false],
+        isSat ? 0.34 : 0.72,
+        ["==", ["get", "roleState"], "block"],
+        isSat ? 0.28 : 0.78,
+        ["==", ["get", "roleState"], "group"],
+        isSat ? 0.22 : 0.64,
+        isSat ? 0.16 : 0.56
+      ]);
+    }
+
+    if (map.getLayer("dosel-fragments-outline")) {
+      map.setPaintProperty("dosel-fragments-outline", "line-color", [
+        "case",
+        ["boolean", ["get", "isPreviewJoined"], false],
+        "#f59e0b",
+        ["boolean", ["get", "isEndpoint"], false],
+        "#f59e0b",
+        ["boolean", ["get", "isLink"], false],
+        isSat ? "#bbf7d0" : "#0d2233",
+        ["==", ["get", "roleState"], "block"],
+        isSat ? "#d1fae5" : "#133a29",
+        isSat ? "#e2e8f0" : "#6b847b"
+      ]);
+      map.setPaintProperty("dosel-fragments-outline", "line-width", [
+        "case",
+        ["boolean", ["get", "isPreviewJoined"], false],
+        3.2,
+        ["boolean", ["get", "isEndpoint"], false],
+        3.2,
+        ["boolean", ["get", "isLink"], false],
+        2.5,
+        isSat ? 2.2 : 1.5
+      ]);
+    }
+
+    if (map.getLayer("dosel-fragment-labels")) {
+      map.setPaintProperty("dosel-fragment-labels", "text-color", [
+        "case",
+        ["==", ["get", "roleState"], "iso"],
+        isSat ? "#f8fafc" : "#153249",
+        "#ffffff"
+      ]);
+      map.setPaintProperty("dosel-fragment-labels", "text-halo-color", [
+        "case",
+        ["==", ["get", "roleState"], "iso"],
+        isSat ? "rgba(13,34,51,0.9)" : "rgba(246,248,247,0.92)",
+        "rgba(13,34,51,0.86)"
+      ]);
+      map.setPaintProperty("dosel-fragment-labels", "text-halo-width", isSat ? 2.1 : 1.5);
+    }
+
+    // Actualizar atribución según el proveedor activo
+    if (attribCtrlRef.current) {
+      map.removeControl(attribCtrlRef.current);
+    }
+    const nextAttrib = new maplibregl.AttributionControl({
+      compact: false,
+      customAttribution: attributionForMode(mode)
+    });
+    map.addControl(nextAttrib, "bottom-right");
+    attribCtrlRef.current = nextAttrib;
+  };
+
   const syncMapSources = () => {
     const map = mapRef.current;
     if (!map || !layersReadyRef.current) return;
     const { derived: d, ui: u } = latestRef.current;
-    const activeBridge = u.hoverBridge ?? u.focusBridge;
+    const activeBridge = u.hoverBridge ?? (d.role === "field" ? u.fieldForm.site : u.focusBridge);
+    const preview = u.previewSites;
 
     const fragSrc = map.getSource(FRAG_SRC) as maplibregl.GeoJSONSource | undefined;
     const labelSrc = map.getSource(LABEL_SRC) as maplibregl.GeoJSONSource | undefined;
     const bridgeSrc = map.getSource(BRIDGE_SRC) as maplibregl.GeoJSONSource | undefined;
     const endpointSrc = map.getSource(ENDPOINT_SRC) as maplibregl.GeoJSONSource | undefined;
 
-    fragSrc?.setData(buildFragmentsGeoJSON(d.evaluation, activeBridge));
+    fragSrc?.setData(buildFragmentsGeoJSON(d.evaluation, activeBridge, preview));
     labelSrc?.setData(buildFragmentLabelsGeoJSON(d.evaluation));
-    bridgeSrc?.setData(buildBridgesGeoJSON(d.selection, d.statuses, activeBridge, u.movingBridge));
-    endpointSrc?.setData(buildEndpointsGeoJSON(d.selection, activeBridge));
+    bridgeSrc?.setData(buildBridgesGeoJSON(d.selection, d.statuses, activeBridge, u.movingBridge, preview));
+    endpointSrc?.setData(buildEndpointsGeoJSON(d.selection, activeBridge, preview));
 
-    // Sincronizar los botones DOM de marcadores P01–P05
     for (const id of BRIDGE_IDS) {
       const entry = markersRef.current[id];
       if (!entry) continue;
       const st = d.statuses[id].state;
       const selected = d.selection.includes(id);
+      const previewed = Boolean(preview?.includes(id) && !selected);
       const focused = (d.role === "field" ? u.fieldForm.site : u.focusBridge) === id;
       const hovered = u.hoverBridge === id;
       const moving = u.movingBridge === id;
@@ -69,6 +185,7 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
       entry.btn.className = [
         "map-pill",
         selected ? "is-selected" : "is-candidate",
+        previewed ? "is-preview" : "",
         st === "excluded" ? "is-excluded" : "",
         st === "inconclusive" ? "is-pending" : "",
         focused ? "is-focus" : "",
@@ -78,10 +195,12 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
         .filter(Boolean)
         .join(" ");
 
-      const verb = d.role === "field" ? "Abrir inspección de" : selected ? "Quitar" : "Elegir";
+      const verb = d.role === "field" ? "Revisar en campo" : selected ? "Quitar" : "Elegir";
       entry.btn.setAttribute(
         "aria-label",
-        `${verb} ${id}, une ${bridge.nodes[0]} y ${bridge.nodes[1]}, ${selected ? "seleccionado" : "candidato"}, ${SITE_STATE_SHORT[st]}`
+        `${verb} ${BRIDGE_LABELS[id].name} (${id}), une ${bridge.nodes[0]} y ${bridge.nodes[1]}, ${
+          selected ? "puente elegido" : "disponible"
+        }, ${SITE_STATE_SHORT[st]}`
       );
       entry.btn.setAttribute("aria-pressed", String(d.role === "field" ? focused : selected));
       entry.xMark.hidden = st !== "excluded";
@@ -90,13 +209,17 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
         entry.badge.hidden = false;
         entry.badge.textContent = pv.text;
         entry.badge.className = `map-pill-badge${pv.delta > 0 ? " is-up" : ""}`;
+      } else if (previewed) {
+        entry.badge.hidden = false;
+        entry.badge.textContent = "Sugerido";
+        entry.badge.className = "map-pill-badge is-up";
       } else {
         entry.badge.hidden = true;
       }
     }
   };
 
-  // Inicializar MapLibre GL JS con OpenFreeMap Positron y detección robusta de fallo
+  // Montaje inicial de MapLibre GL JS con OpenFreeMap Positron + AWS Terrarium DEM + EOX Sentinel-2
   useEffect(() => {
     if (ui.simulateBasemapFailure) return;
     const container = containerRef.current;
@@ -109,7 +232,6 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
 
     const mountMap = async () => {
       try {
-        // Verificación explícita de disponibilidad del estilo OpenFreeMap antes de montar MapLibre
         const response = await fetch(OPENFREEMAP_POSITRON_STYLE, {
           method: "GET",
           mode: "cors",
@@ -117,34 +239,27 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
         });
         window.clearTimeout(timeoutId);
         if (!response.ok) {
-          throw new Error(`El servidor de mapa base respondió HTTP ${response.status}`);
+          throw new Error(`El servidor de mapa respondió HTTP ${response.status}`);
         }
         const styleJson = (await response.json()) as maplibregl.StyleSpecification;
         if (cancelled) return;
 
+        const preset = MAP_CAMERA_PRESETS[latestRef.current.ui.basemapMode];
         map = new maplibregl.Map({
           container,
           style: styleJson,
           center: COSTA_RICA_VIEW.center,
-          zoom: COSTA_RICA_VIEW.zoom,
+          zoom: COSTA_RICA_VIEW.zoom + preset.zoomOffset,
           minZoom: COSTA_RICA_VIEW.minZoom,
           maxZoom: COSTA_RICA_VIEW.maxZoom,
-          pitch: COSTA_RICA_VIEW.pitch,
-          bearing: COSTA_RICA_VIEW.bearing,
+          pitch: preset.pitch,
+          bearing: preset.bearing,
           attributionControl: false
         });
 
-        map.addControl(
-          new maplibregl.AttributionControl({
-            compact: false,
-            customAttribution: BASEMAP_ATTRIBUTION
-          }),
-          "bottom-right"
-        );
         map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true }), "bottom-left");
 
         map.on("error", (ev) => {
-          // Si falla la carga crítica antes de que el estilo termine de cargar, pasar al respaldo
           if (!layersReadyRef.current && !cancelled) {
             const msg = ev.error?.message || "No se pudo inicializar el mapa base.";
             latestRef.current.actions.reportBasemapError(msg);
@@ -156,33 +271,56 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
           const { derived: d, ui: u } = latestRef.current;
           const activeBridge = u.hoverBridge ?? u.focusBridge;
 
-          map.addSource(FRAG_SRC, { type: "geojson", data: buildFragmentsGeoJSON(d.evaluation, activeBridge) });
+          // 1. Fuentes de elevación real (AWS Open Data / Mapzen) y satélite real (EOX Sentinel-2 CC BY 4.0)
+          map.addSource(DEM_SRC, AWS_TERRARIUM_DEM_SOURCE);
+          map.addSource(SAT_SRC, EOX_SENTINEL2_SOURCE);
+
+          // Insertar satélite y sombreado de relieve por debajo de las etiquetas de poblados del estilo base
+          const firstSymbolId = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+
+          map.addLayer(
+            {
+              id: "dosel-satellite-layer",
+              type: "raster",
+              source: SAT_SRC,
+              layout: { visibility: "none" },
+              paint: { "raster-opacity": 0.96, "raster-saturation": -0.08, "raster-contrast": 0.06 }
+            },
+            firstSymbolId
+          );
+
+          map.addLayer(
+            {
+              id: "dosel-hillshade-layer",
+              type: "hillshade",
+              source: DEM_SRC,
+              layout: { visibility: "none" },
+              paint: {
+                "hillshade-shadow-color": "#0d2233",
+                "hillshade-highlight-color": "#f6f8f7",
+                "hillshade-accent-color": "#266047",
+                "hillshade-exaggeration": 0.62
+              }
+            },
+            firstSymbolId
+          );
+
+          // 2. Capa GeoJSON ficticia de zonas de bosque y sitios de puente
+          map.addSource(FRAG_SRC, { type: "geojson", data: buildFragmentsGeoJSON(d.evaluation, activeBridge, u.previewSites) });
           map.addSource(LABEL_SRC, { type: "geojson", data: buildFragmentLabelsGeoJSON(d.evaluation) });
           map.addSource(BRIDGE_SRC, {
             type: "geojson",
-            data: buildBridgesGeoJSON(d.selection, d.statuses, activeBridge, u.movingBridge)
+            data: buildBridgesGeoJSON(d.selection, d.statuses, activeBridge, u.movingBridge, u.previewSites)
           });
-          map.addSource(ENDPOINT_SRC, { type: "geojson", data: buildEndpointsGeoJSON(d.selection, activeBridge) });
+          map.addSource(ENDPOINT_SRC, { type: "geojson", data: buildEndpointsGeoJSON(d.selection, activeBridge, u.previewSites) });
 
-          // Polígonos con extrusión sutil de dosel en modo relieve
           map.addLayer({
-            id: "dosel-fragments-extrusion",
-            type: "fill-extrusion",
+            id: "dosel-fragments-fill",
+            type: "fill",
             source: FRAG_SRC,
             paint: {
-              "fill-extrusion-color": [
-                "case",
-                ["boolean", ["get", "isLink"], false],
-                "#235483",
-                ["==", ["get", "roleState"], "block"],
-                "#193f66",
-                ["==", ["get", "roleState"], "group"],
-                "#6f9cc5",
-                "#c9dae8"
-              ],
-              "fill-extrusion-height": ["get", "heightMeters"],
-              "fill-extrusion-base": 0,
-              "fill-extrusion-opacity": 0.88
+              "fill-color": "#266047",
+              "fill-opacity": 0.78
             }
           });
 
@@ -191,28 +329,12 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
             type: "line",
             source: FRAG_SRC,
             paint: {
-              "line-color": [
-                "case",
-                ["boolean", ["get", "isEndpoint"], false],
-                "#5fb1e0",
-                ["boolean", ["get", "isLink"], false],
-                "#8fcaec",
-                ["==", ["get", "roleState"], "block"],
-                "#0b1c2e",
-                "#7a93aa"
-              ],
-              "line-width": [
-                "case",
-                ["boolean", ["get", "isEndpoint"], false],
-                3.2,
-                ["boolean", ["get", "isLink"], false],
-                2.6,
-                1.4
-              ]
+              "line-color": "#133a29",
+              "line-width": 1.6
             }
           });
 
-          // Puentes: halo + trazo principal
+          // Puentes: trazo de alto contraste (ámbar sobre azul tinta cuando elegido)
           map.addLayer({
             id: "dosel-bridges-casing",
             type: "line",
@@ -222,14 +344,21 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
               "line-color": [
                 "case",
                 ["all", ["boolean", ["get", "selected"], false], ["==", ["get", "fieldState"], "excluded"]],
-                "#b04a26",
-                ["boolean", ["get", "moving"], false],
-                "#3d9bd1",
+                "#b8442a",
+                ["boolean", ["get", "previewed"], false],
+                "#0d2233",
                 ["boolean", ["get", "selected"], false],
-                "#07131f",
-                "rgba(255,255,255,0.9)"
+                "#0d2233",
+                "rgba(246,248,247,0.94)"
               ],
-              "line-width": ["case", ["boolean", ["get", "selected"], false], 7, 4.5]
+              "line-width": [
+                "case",
+                ["boolean", ["get", "selected"], false],
+                8,
+                ["boolean", ["get", "previewed"], false],
+                7.5,
+                5
+              ]
             }
           });
 
@@ -242,26 +371,39 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
               "line-color": [
                 "case",
                 ["==", ["get", "fieldState"], "excluded"],
-                "#b04a26",
+                "#b8442a",
                 ["boolean", ["get", "selected"], false],
-                "#8fcaec",
-                "#235483"
+                "#f59e0b",
+                ["boolean", ["get", "previewed"], false],
+                "#fcd34d",
+                "#1d3b52"
               ],
-              "line-width": ["case", ["boolean", ["get", "selected"], false], 3, 2],
-              "line-dasharray": ["case", ["boolean", ["get", "selected"], false], ["literal", [1, 0]], ["literal", [2, 2]]]
+              "line-width": [
+                "case",
+                ["boolean", ["get", "selected"], false],
+                3.8,
+                ["boolean", ["get", "previewed"], false],
+                3.4,
+                2.1
+              ],
+              "line-dasharray": [
+                "case",
+                ["boolean", ["get", "selected"], false],
+                ["literal", [1, 0]],
+                ["literal", [2.2, 2]]
+              ]
             }
           });
 
-          // Extremos de cada puente
           map.addLayer({
             id: "dosel-endpoints-ring",
             type: "circle",
             source: ENDPOINT_SRC,
             paint: {
-              "circle-radius": ["case", ["boolean", ["get", "focused"], false], 10, 5],
-              "circle-color": ["case", ["boolean", ["get", "focused"], false], "rgba(95,177,224,0.28)", "rgba(0,0,0,0)"],
-              "circle-stroke-color": ["case", ["boolean", ["get", "focused"], false], "#5fb1e0", "#0b1c2e"],
-              "circle-stroke-width": ["case", ["boolean", ["get", "focused"], false], 2, 1.5]
+              "circle-radius": ["case", ["boolean", ["get", "focused"], false], 11, 5],
+              "circle-color": ["case", ["boolean", ["get", "focused"], false], "rgba(245,158,11,0.28)", "rgba(0,0,0,0)"],
+              "circle-stroke-color": ["case", ["boolean", ["get", "focused"], false], "#f59e0b", "#0d2233"],
+              "circle-stroke-width": ["case", ["boolean", ["get", "focused"], false], 2.2, 1.4]
             }
           });
 
@@ -270,14 +412,13 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
             type: "circle",
             source: ENDPOINT_SRC,
             paint: {
-              "circle-radius": 3.5,
-              "circle-color": ["case", ["boolean", ["get", "selected"], false], "#8fcaec", "#ffffff"],
-              "circle-stroke-color": "#0b1c2e",
-              "circle-stroke-width": 1.4
+              "circle-radius": 3.8,
+              "circle-color": ["case", ["boolean", ["get", "selected"], false], "#f59e0b", "#ffffff"],
+              "circle-stroke-color": "#0d2233",
+              "circle-stroke-width": 1.6
             }
           });
 
-          // Etiquetas de fragmentos A–E
           map.addLayer({
             id: "dosel-fragment-labels",
             type: "symbol",
@@ -291,25 +432,12 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
               "text-allow-overlap": true
             },
             paint: {
-              "text-color": [
-                "case",
-                ["boolean", ["get", "isLink"], false],
-                "#e3f2fb",
-                ["==", ["get", "roleState"], "iso"],
-                "#112b45",
-                "#ffffff"
-              ],
-              "text-halo-color": [
-                "case",
-                ["==", ["get", "roleState"], "iso"],
-                "rgba(246,249,251,0.9)",
-                "rgba(11,28,46,0.75)"
-              ],
-              "text-halo-width": 1.4
+              "text-color": "#ffffff",
+              "text-halo-color": "rgba(13,34,51,0.85)",
+              "text-halo-width": 1.5
             }
           });
 
-          // Clic directo sobre las líneas de puentes en WebGL
           map.on("click", "dosel-bridges-casing", (e) => {
             const bid = e.features?.[0]?.properties?.id as BridgeId | undefined;
             if (bid) latestRef.current.actions.selectSite(bid);
@@ -321,7 +449,7 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
             if (map) map.getCanvas().style.cursor = "";
           });
 
-          // Marcadores DOM accesibles por teclado para P01–P05
+          // Marcadores DOM accesibles por teclado (sin sobreescribir position:absolute de MapLibre)
           for (const id of BRIDGE_IDS) {
             const outer = document.createElement("div");
             const inner = document.createElement("div");
@@ -364,6 +492,7 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
 
           mapRef.current = map;
           layersReadyRef.current = true;
+          applyLayerTheme(map, latestRef.current.ui.basemapMode);
           syncMapSources();
           latestRef.current.actions.reportBasemapReady();
         });
@@ -372,7 +501,7 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
         if (!cancelled) {
           const reason =
             err instanceof Error && err.name === "AbortError"
-              ? "Tiempo de espera agotado al conectar con OpenFreeMap."
+              ? "Tiempo de espera agotado al cargar el mapa."
               : err instanceof Error
                 ? err.message
                 : "No se pudo cargar el mapa base.";
@@ -397,10 +526,26 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
         map = null;
       }
       mapRef.current = null;
+      attribCtrlRef.current = null;
     };
   }, [ui.basemapAttempt, ui.simulateBasemapFailure]);
 
-  // Sincronizar capas y marcadores cada vez que cambia el estado de dominio o UI
+  // Transición controlada al cambiar entre Mapa, Terreno y Satélite
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !layersReadyRef.current) return;
+    applyLayerTheme(map, ui.basemapMode);
+    const preset = MAP_CAMERA_PRESETS[ui.basemapMode];
+    map.easeTo({
+      pitch: preset.pitch,
+      bearing: preset.bearing,
+      zoom: COSTA_RICA_VIEW.zoom + preset.zoomOffset,
+      center: COSTA_RICA_VIEW.center,
+      duration: ui.reducedMotion ? 0 : 480
+    });
+  }, [ui.basemapMode, ui.reducedMotion]);
+
+  // Sincronizar capas GeoJSON y marcadores
   useEffect(() => {
     syncMapSources();
   }, [
@@ -412,63 +557,47 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
     ui.hoverBridge,
     ui.focusBridge,
     ui.movingBridge,
-    ui.fieldForm.site
+    ui.fieldForm.site,
+    ui.previewSites
   ]);
 
-  // Redimensionar MapLibre al regresar de la vista de red
+  // En vista de campo, encuadrar suavemente el sitio inspeccionado sin perder el contexto
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !layersReadyRef.current || derived.role !== "field") return;
+    map.easeTo({
+      center: bridgeMidpointLngLat(ui.fieldForm.site),
+      zoom: Math.max(map.getZoom(), 12.9),
+      duration: ui.reducedMotion ? 0 : 420
+    });
+  }, [derived.role, ui.fieldForm.site, ui.reducedMotion]);
+
   useEffect(() => {
     if (!showNetwork && mapRef.current) {
       window.requestAnimationFrame(() => mapRef.current?.resize());
     }
   }, [showNetwork]);
 
-  const applyPitch = (mode: "relief" | "plan") => {
-    setPitchMode(mode);
-    const map = mapRef.current;
-    if (!map) return;
-    const duration = ui.reducedMotion ? 0 : 420;
-    map.easeTo({
-      pitch: mode === "relief" ? COSTA_RICA_VIEW.pitch : 0,
-      bearing: mode === "relief" ? COSTA_RICA_VIEW.bearing : 0,
-      duration
-    });
-    if (map.getLayer("dosel-fragments-extrusion")) {
-      map.setPaintProperty(
-        "dosel-fragments-extrusion",
-        "fill-extrusion-height",
-        mode === "relief" ? ["get", "heightMeters"] : 0
-      );
-    }
-  };
-
   const resetCenter = () => {
     const map = mapRef.current;
     if (!map) return;
+    const preset = MAP_CAMERA_PRESETS[ui.basemapMode];
     map.easeTo({
       center: COSTA_RICA_VIEW.center,
-      zoom: COSTA_RICA_VIEW.zoom,
-      pitch: pitchMode === "relief" ? COSTA_RICA_VIEW.pitch : 0,
-      bearing: pitchMode === "relief" ? COSTA_RICA_VIEW.bearing : 0,
+      zoom: COSTA_RICA_VIEW.zoom + preset.zoomOffset,
+      pitch: preset.pitch,
+      bearing: preset.bearing,
       duration: ui.reducedMotion ? 0 : 420
     });
   };
 
-  const largest = derived.evaluation.largest;
-  const blockOwnerLabel =
-    derived.role === "field"
-      ? `Propuesta de referencia ${derived.viewingSaved?.id ?? ""}`
-      : derived.isGuest
-        ? "Exploración aislada"
-        : `Borrador de ${derived.user?.name ?? ""}`;
-
   return (
     <div className="viewer" id="visor" tabIndex={-1}>
-      {/* Aviso de carga o fallo del mapa base (sin tapar el lienzo) */}
       {ui.basemapStatus === "loading" && !showNetwork && (
         <div className="map-status-banner" role="status" aria-live="polite">
-          <span>Cargando mapa base de Costa Rica (OpenFreeMap · Positron)…</span>
+          <span>Cargando mapa de la Península de Osa…</span>
           <button type="button" className="btn xs" onClick={() => actions.setMapDisplayMode("network")}>
-            Usar vista de red
+            Usar esquema sin conexión
           </button>
         </div>
       )}
@@ -476,83 +605,72 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
       {ui.basemapStatus === "error" && (
         <div className="map-status-banner is-error" role="alert">
           <div>
-            <b>Mapa base no disponible.</b>{" "}
-            <span>
-              {ui.basemapErrorReason ?? "Sin conexión con el servidor de mapas."} Continúa el recorrido completo con la vista de
-              red esquemática.
-            </span>
+            <b>No se pudo cargar el mapa base.</b>{" "}
+            <span>{ui.basemapErrorReason ?? "Sin conexión."} Puedes completar todo el recorrido en el esquema de red.</span>
           </div>
           <button type="button" className="btn xs primary" onClick={actions.retryBasemap}>
-            Reintentar mapa base
+            <RotateCcw size={13} aria-hidden="true" />
+            Reintentar mapa
           </button>
         </div>
       )}
 
       <div className="viewer-canvas">
-        {/* Controles superiores izquierda */}
+        {/* Selector limpio de capas: Mapa · Terreno · Satélite + Esquema y Centrar */}
         <div className="viewer-tools">
-          <div className="seg" role="group" aria-label="Modo de visualización">
+          <div className="seg" role="group" aria-label="Estilo del mapa">
             <button
               type="button"
-              aria-pressed={!showNetwork}
-              onClick={() => {
-                if (ui.basemapStatus === "error") {
-                  actions.retryBasemap();
-                } else {
-                  actions.setMapDisplayMode("map");
-                }
-              }}
+              aria-pressed={!showNetwork && ui.basemapMode === "map"}
+              onClick={() => actions.selectBasemapMode("map")}
             >
-              Mapa base
+              <MapIcon size={14} aria-hidden="true" />
+              Mapa
             </button>
             <button
               type="button"
-              aria-pressed={showNetwork}
-              onClick={() => actions.setMapDisplayMode("network")}
+              aria-pressed={!showNetwork && ui.basemapMode === "terrain"}
+              onClick={() => actions.selectBasemapMode("terrain")}
             >
-              Vista de red
+              <Mountain size={14} aria-hidden="true" />
+              Terreno
+            </button>
+            <button
+              type="button"
+              aria-pressed={!showNetwork && ui.basemapMode === "satellite"}
+              onClick={() => actions.selectBasemapMode("satellite")}
+            >
+              <Satellite size={14} aria-hidden="true" />
+              Satélite
             </button>
           </div>
 
-          {!showNetwork && ui.basemapStatus === "ready" && (
-            <div className="seg" role="group" aria-label="Perspectiva del mapa">
-              <button type="button" aria-pressed={pitchMode === "relief"} onClick={() => applyPitch("relief")}>
-                Relieve
+          <div className="seg" role="group" aria-label="Herramientas del visor">
+            <button
+              type="button"
+              aria-pressed={showNetwork}
+              onClick={() => actions.setMapDisplayMode(showNetwork ? "map" : "network")}
+              title="Alternar vista de esquema sin mapa base"
+            >
+              <Network size={14} aria-hidden="true" />
+              Esquema
+            </button>
+            {!showNetwork && ui.basemapStatus === "ready" && (
+              <button type="button" onClick={resetCenter} aria-label="Centrar en Península de Osa" title="Centrar mapa">
+                <LocateFixed size={14} aria-hidden="true" />
               </button>
-              <button type="button" aria-pressed={pitchMode === "plan"} onClick={() => applyPitch("plan")}>
-                Planta
-              </button>
-              <button type="button" onClick={resetCenter} title="Centrar en Pacífico Sur de Costa Rica">
-                Centrar
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Lectura en vivo del mayor bloque */}
-        <div className="viewer-block" aria-live="polite">
-          <p className="vb-label">{blockOwnerLabel}</p>
-          <p className="vb-main">
-            <span className="sw sw-block" aria-hidden="true" />
-            Mayor bloque <b>{largest.order.join(" + ")}</b>{" "}
-            <span className="num" key={ui.pulseToken}>
-              {largest.ha}
-            </span>{" "}
-            ha
-          </p>
-          {derived.usesExcluded.length > 0 && (
-            <p className="vb-warn">Usa {derived.usesExcluded.join(", ")} (excluido)</p>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Contenedor MapLibre GL JS */}
         <div
           ref={containerRef}
           className={`maplibre-host${showNetwork ? " is-hidden" : ""}`}
-          aria-label="Mapa base real del Pacífico Sur de Costa Rica con capa GeoJSON simulada de fragmentos y puentes"
+          aria-label="Mapa de la Península de Osa con zonas de bosque y lugares candidatos para puentes arbóreos"
         />
 
-        {/* Vista de red / respaldo interactivo */}
+        {/* Vista de respaldo interactiva */}
         {showNetwork && (
           <div className="network-host">
             <NetworkFallbackView store={store} />
@@ -560,25 +678,15 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
         )}
       </div>
 
-      {/* Barra técnica inferior: identificación de capa simulada + leyenda */}
+      {/* Leyenda breve y limpia */}
       <div className="viewer-legend" aria-label="Leyenda del mapa">
-        <span
-          className="sim-pill"
-          title="Los polígonos y sitios de esta capa son ilustrativos del escenario sintético, no mediciones reales ni ubicaciones validadas."
-        >
-          Capa GeoJSON simulada (ilustrativa)
-        </span>
         <span>
           <i className="sw sw-block" />
-          Mayor bloque
-        </span>
-        <span>
-          <i className="sw sw-link" />
-          Enlace
+          Bosque conectado
         </span>
         <span>
           <i className="sw sw-iso" />
-          Aislado
+          Sin unir
         </span>
         <span>
           <i className="ln ln-sel" />
@@ -586,11 +694,14 @@ export function TerritoryMap({ store }: TerritoryMapProps) {
         </span>
         <span>
           <i className="ln ln-cand" />
-          Candidato
+          Disponible
         </span>
         <span>
           <i className="ln ln-ex" />
-          Excluido
+          No disponible
+        </span>
+        <span className="legend-meta">
+          {showNetwork ? "Esquema sin conexión" : `Mapa base real · sitios ficticios`}
         </span>
       </div>
     </div>
