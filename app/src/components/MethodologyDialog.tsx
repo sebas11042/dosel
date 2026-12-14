@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { BASEMAP_MODES } from "../domain/mapSources";
+import { REAL_CROSSING_MEDIA } from "../domain/references";
 import { BRIDGE_IDS, BRIDGE_LABELS, BRIDGE_MAP, FRAGMENT_IDS, FRAGMENT_LABELS, SCENARIO } from "../domain/scenario";
 import type { DoselStore } from "../state/useDoselStore";
 
@@ -83,6 +84,24 @@ export function MethodologyDialog({ store }: MethodologyDialogProps) {
                     <b>{m.label}:</b> {m.attribution} <span>({m.license})</span>
                   </li>
                 ))}
+                <li>
+                  <b>Video de cruce real:</b>{" "}
+                  <a href={REAL_CROSSING_MEDIA.videoUrl} target="_blank" rel="noopener noreferrer" className="link">
+                    {REAL_CROSSING_MEDIA.videoTitle}
+                  </a>{" "}
+                  — {REAL_CROSSING_MEDIA.videoOrganization}.
+                </li>
+                <li>
+                  <b>Miniatura del perezoso:</b>{" "}
+                  <a href={REAL_CROSSING_MEDIA.thumbnailSourceUrl} target="_blank" rel="noopener noreferrer" className="link">
+                    Wikimedia Commons
+                  </a>{" "}
+                  por {REAL_CROSSING_MEDIA.thumbnailAuthor} (
+                  <a href={REAL_CROSSING_MEDIA.thumbnailLicenseUrl} target="_blank" rel="noopener noreferrer" className="link">
+                    {REAL_CROSSING_MEDIA.thumbnailLicense}
+                  </a>
+                  , redimensionada para miniatura).
+                </li>
               </ul>
             </section>
           </div>
