@@ -1,10 +1,10 @@
 import { useEffect } from "react";
 import { AccessOverlay } from "./components/AccessOverlay";
-import { ComparisonStrip } from "./components/ComparisonStrip";
 import { ConfirmInspectionModal } from "./components/ConfirmInspectionModal";
 import { DecisionPanel } from "./components/DecisionPanel";
 import { FieldInspectionPanel } from "./components/FieldInspectionPanel";
-import { LeftRail } from "./components/LeftRail";
+import { HistoryDrawer } from "./components/HistoryDrawer";
+import { MethodologyDialog } from "./components/MethodologyDialog";
 import { TerritoryMap } from "./components/TerritoryMap";
 import { ToastBar } from "./components/ToastBar";
 import { TopBar } from "./components/TopBar";
@@ -21,27 +21,25 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && ui.movingBridge) {
-        actions.setMovingBridge(null);
+      if (e.key === "Escape") {
+        if (ui.movingBridge) actions.setMovingBridge(null);
+        else if (ui.previewSites) actions.setPreviewSites(null);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [ui.movingBridge, actions]);
+  }, [ui.movingBridge, ui.previewSites, actions]);
 
   return (
     <>
       <a className="skip" href="#visor">
-        Saltar al visor territorial
+        Saltar al mapa
       </a>
       <TopBar store={store} />
 
-      <main className="bench" id="bench">
-        <LeftRail store={store} />
-
-        <section className="stage" aria-label="Mapa territorial y comparación de combinaciones">
+      <main className="workspace" id="workspace">
+        <section className="map-stage" aria-label="Mapa de conectividad arbórea">
           <TerritoryMap store={store} />
-          <ComparisonStrip store={store} />
         </section>
 
         {derived.role === "field" ? <FieldInspectionPanel store={store} /> : <DecisionPanel store={store} />}
@@ -49,6 +47,8 @@ export function App() {
 
       <ToastBar store={store} />
       <ConfirmInspectionModal store={store} />
+      <HistoryDrawer store={store} />
+      <MethodologyDialog store={store} />
       <AccessOverlay store={store} />
     </>
   );

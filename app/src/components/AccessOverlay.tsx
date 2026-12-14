@@ -1,6 +1,8 @@
+import { ChevronRight } from "lucide-react";
 import { ORG_META, PROFILES } from "../domain/scenario";
 import type { ProfileId } from "../domain/types";
 import type { DoselStore } from "../state/useDoselStore";
+import { DoselBrand } from "./DoselBrand";
 
 interface AccessOverlayProps {
   store: DoselStore;
@@ -13,18 +15,10 @@ export function AccessOverlay({ store }: AccessOverlayProps) {
   return (
     <div className="access">
       <div className="access-card" role="dialog" aria-modal="true" aria-labelledby="accTitle">
-        <div className="brand on-light">
-          <svg viewBox="0 0 28 18" aria-hidden="true">
-            <rect x="1" y="9" width="8" height="8" rx="1.5" />
-            <rect x="19" y="9" width="8" height="8" rx="1.5" />
-            <path d="M5 9 Q14 -1 23 9" fill="none" />
-          </svg>
-          <span>DOSEL</span>
-        </div>
-        <h1 id="accTitle">Acceso simulado (local)</h1>
+        <DoselBrand tone="light" />
+        <h1 id="accTitle">Elige un perfil para continuar</h1>
         <p>
-          Elige una cuenta ficticia para probar los roles de planificación y campo. No hay autenticación real ni servidor remoto:
-          los cambios persisten únicamente en este navegador.
+          Escenario de demostración local. Las cuentas son ficticias y los cambios se guardan solo en este navegador.
         </p>
         <ul className="acc-list">
           {(Object.keys(PROFILES) as ProfileId[]).map((pid) => {
@@ -42,17 +36,14 @@ export function AccessOverlay({ store }: AccessOverlayProps) {
                     </small>
                     <small className="can">{p.permissionsSummary}</small>
                   </span>
-                  <svg className="chev" viewBox="0 0 6 10" aria-hidden="true">
-                    <path d="M1 1l4 4-4 4" />
-                  </svg>
+                  <ChevronRight size={16} className="chev" aria-hidden="true" />
                 </button>
               </li>
             );
           })}
         </ul>
         <p className="fine">
-          {ORG_META.name} ({ORG_META.orgTag}) · {ORG_META.project} ({ORG_META.projectTag}). Las hectáreas expresan conectividad
-          teórica en el modelo.
+          {ORG_META.project} · {ORG_META.projectTag}.
         </p>
       </div>
     </div>
